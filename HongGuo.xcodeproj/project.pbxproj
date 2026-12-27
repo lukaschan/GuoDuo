@@ -17,6 +17,7 @@
 		111AA87902E28A790F918A60 /* HGMenuMorphTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FDB66150233E1A33BA3F29F /* HGMenuMorphTests.swift */; };
 		115DE648C4BA61CAE4FB65FE /* HGPlayerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40BD52F43AAC9294B5A26030 /* HGPlayerScreen.swift */; };
 		127BBA386DD160EF0ECCD9DC /* HGCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A0B2924EF8146BCC3B5DD83 /* HGCore.swift */; };
+		C16C0DE10000000000000002 /* HGCompat16.swift in Sources */ = {isa = PBXBuildFile; fileRef = C16C0DE10000000000000001 /* HGCompat16.swift */; };
 		142E749D3D81D1304CC2CD02 /* HGUpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD247DF97A9973934B2B0BFF /* HGUpdateChecker.swift */; };
 		143640846A61110AD1CB6307 /* HGShelfSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1B0A6F5F2309CB9A72F425 /* HGShelfSettingsTests.swift */; };
 		15A8F81D1743BE1661946108 /* DTVSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38418958741773635F211D9C /* DTVSupport.swift */; };
@@ -208,6 +209,7 @@
 		788133021D40CA13E6BF8B34 /* HongGuoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HongGuoApp.swift; sourceTree = "<group>"; };
 		79C8DED3D743BCB5ECDD5301 /* HGDisableScrollToTop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HGDisableScrollToTop.swift; sourceTree = "<group>"; };
 		7A0B2924EF8146BCC3B5DD83 /* HGCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HGCore.swift; sourceTree = "<group>"; };
+		C16C0DE10000000000000001 /* HGCompat16.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HGCompat16.swift; sourceTree = "<group>"; };
 		7C4DA01EF19CC217E602A421 /* DTVPlazaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DTVPlazaView.swift; sourceTree = "<group>"; };
 		7C825B6CC5D5894AC3629B67 /* HGDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HGDetailView.swift; sourceTree = "<group>"; };
 		896BCAA251B484C3B456C3CC /* LVCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LVCore.swift; sourceTree = "<group>"; };
@@ -408,6 +410,7 @@
 				AD0BA26FBB30311062637477 /* HGCast.swift */,
 				A1366EAB97A044D67FD6D39D /* HGCencDecryptor.swift */,
 				7A0B2924EF8146BCC3B5DD83 /* HGCore.swift */,
+				C16C0DE10000000000000001 /* HGCompat16.swift */,
 				9199F2CEBA29364EFC412E47 /* HGCoreUpdater.swift */,
 				49BFA89D516CC5604083F9B0 /* HGImageCache.swift */,
 				4DDE1DF4A7AF2BA4C5BD4FCE /* HGJumpWatch.swift */,
@@ -702,6 +705,7 @@
 				8871E283FC026BB9DCBAC4CB /* HGCencDecryptor.swift in Sources */,
 				49FA5DA4AEF09A647279EEAC /* HGConsolePane.swift in Sources */,
 				127BBA386DD160EF0ECCD9DC /* HGCore.swift in Sources */,
+				C16C0DE10000000000000002 /* HGCompat16.swift in Sources */,
 				16A0DA288B4E42C80201B3A7 /* HGCoreUpdater.swift in Sources */,
 				E0D0C9987C1F9875D390EEC1 /* HGDetailView.swift in Sources */,
 				D1B5259E08CA48BB437AD799 /* HGDisableScrollToTop.swift in Sources */,
@@ -896,7 +900,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 2.3;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -975,7 +979,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.4;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 2.3;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
