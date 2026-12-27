@@ -1,0 +1,80 @@
+name: Build iOS 16 unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      rebuild_lvcore:
+        description: Rebuild lvguo Rust core for iOS 16
+        type: boolean
+        default: true
+      release:
+        description: Publish a GitHub Release with the IPA
+        type: boolean
+        default: false
+  push:
+    branches: [ios16]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: |
+          ls /Applications | grep -i xcode || true
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          swift --version
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build JS core
+        run: |
+          cd core
+          npm ci
+          node build.cjs
+      - name: Rebuild lvguo core for iOS 16
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.rebuild_lvcore }}
+        run: |
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          scripts/build_lvcore.sh
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build unsigned app
+        run: |
+          set -o pipefail
+          xcodebuild -project HongGuo.xcodeproj -scheme HongGuo -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log
+      - name: Package IPA
+        run: |
+          APP=$(find build/Build/Products -name 'HongGuo.app' -maxdepth 3 | head -1)
+          echo "APP=$APP"
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          mkdir -p Payload dist
+          cp -R "$APP" Payload/
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          IPA="GuoDuo-${VERSION}-ios16-unsigned.ipa"
+          zip -qry "dist/$IPA" Payload
+          ls -lh dist
+          echo "IPA_NAME=$IPA" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GuoDuo-iOS16-unsigned-IPA
+          path: dist/*.ipa
+      - name: Publish release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(echo "$IPA_NAME" | sed -E 's/GuoDuo-(.+)-ios16-unsigned.ipa/\1/')
+          TAG="v${VERSION}-ios16.${{ github.run_number }}"
+          gh release create "$TAG" "dist/$IPA_NAME" \
+            --title "果多 ${VERSION}（iOS 16+ 未签名）" \
+            --notes "fork 自 81199000/GuoDuo ${VERSION}，最低系统降到 iOS 16.0。未签名 IPA，需用自己的 Apple ID / 证书签名安装。iOS 16 真机待验证。" \
+            --target "$GITHUB_SHA"

@@ -15,7 +15,7 @@ export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/home${SEP}--remap-pat
 export CFLAGS="-ffile-prefix-map=$HOME=/home -fdebug-prefix-map=$HOME=/home"
 (cd "$SRC" && for T in aarch64-apple-ios aarch64-apple-ios-sim; do cargo clean -q -p ring --release --target $T; done)
 for T in aarch64-apple-ios aarch64-apple-ios-sim; do
-  (cd "$SRC" && IPHONEOS_DEPLOYMENT_TARGET=18.4 CARGO_PROFILE_RELEASE_STRIP=debuginfo cargo rustc -q -p lvguo-core --release --target $T --lib --crate-type staticlib)
+  (cd "$SRC" && IPHONEOS_DEPLOYMENT_TARGET=16.0 CARGO_PROFILE_RELEASE_STRIP=debuginfo cargo rustc -q -p lvguo-core --release --target $T --lib --crate-type staticlib)
 done
 cp "$SRC/target/aarch64-apple-ios/release/liblvguo_core.a" "$ROOT/Vendor/lvguo/ios/"
 cp "$SRC/target/aarch64-apple-ios-sim/release/liblvguo_core.a" "$ROOT/Vendor/lvguo/sim/"
