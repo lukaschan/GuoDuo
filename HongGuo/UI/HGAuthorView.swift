@@ -37,7 +37,7 @@ struct HGAuthorScreen: View {
         }
         .background(HGTheme.background)
         .navigationTitle(author.name).navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.visible, for: .navigationBar)
+        .hgToolbarVisibility(.visible, for: .navigationBar)
         .task { if profile == nil { await refresh() } }
         .task { if items.isEmpty { await load() } }
         .navigationDestination(item: $openSeries) { HGDetailView(series: $0, onPlay: onPlay, fromAuthor: author.id) }

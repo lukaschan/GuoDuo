@@ -2,8 +2,8 @@ import SwiftUI
 
 /// 离线视频管理：看占用、按剧删、一键清理看过的、全部清理
 struct HGOfflineManager: View {
-    @State private var offline = HGOffline.shared
-    @State private var library = HGLibrary.shared
+    @StateObject private var offline = HGOffline.shared
+    @StateObject private var library = HGLibrary.shared
     @State private var confirmAll = false
     @State private var confirmWatched = false
     @State private var openDetail: HGSeries?

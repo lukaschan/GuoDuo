@@ -52,10 +52,10 @@ struct HGShelfCategory: Identifiable, Hashable {
 }
 
 /// 台面主色：首页算出来，根视图拿去把右侧竖向标签栏底下也铺成同一块台面（Duo 上内容区不含标签栏那一条）
-@MainActor @Observable
-final class HGShelfTint {
+@MainActor
+final class HGShelfTint: ObservableObject {
     static let shared = HGShelfTint()
-    var color: Color = Color(white: 0.3)
+    @Published var color: Color = Color(white: 0.3)
 }
 
 /// 黑玻璃台面：近黑底 + 中间那盒封面主色当「玻璃里的光」，上沿极淡白光、底下压暗（音多听歌模式同款）
@@ -189,9 +189,9 @@ struct HGShelfGeometry: Equatable {
 // MARK: - 首页
 
 struct HGShelfHome: View {
-    @State private var model = HGHomeModel.shared
-    @State private var library = HGLibrary.shared
-    @State private var preview = HGShelfPreview.shared
+    @StateObject private var model = HGHomeModel.shared
+    @StateObject private var library = HGLibrary.shared
+    @StateObject private var preview = HGShelfPreview.shared
     @AppStorage("hg.shelf.category") private var categoryID = ""
     @State private var cloud: [HGCloudHistoryRow] = []
     @State private var cloudFavorites: [HGSeries] = []
@@ -206,7 +206,7 @@ struct HGShelfHome: View {
     @State private var anchorID: String?
     /// 继续观看一直按最近观看排；只在播放页弹出来那一下先按这个旧顺序摆，免得盒子在眼前跳走
     @State private var heldOrder: [String] = []
-    private var router: HGRootRouter { HGRootRouter.shared }
+    @StateObject private var router = HGRootRouter.shared
     /// 盒子下面的统计 / 选季（按剧缓存，翻回来不重拉）
     @State private var infos: [String: HGSeriesInfo] = [:]
     @State private var seasons: [String: [HGSeason]] = [:]
@@ -219,7 +219,7 @@ struct HGShelfHome: View {
     @AppStorage("hg.shelf.autoplay") private var autoplay = true
     /// 离线播放模式（「我的 → 离线」）：首页只放下载好的剧
     @AppStorage(HGOffline.modeKey) private var offlineMode = false
-    @State private var offline = HGOffline.shared
+    @StateObject private var offline = HGOffline.shared
     private var categories: [HGShelfCategory] { offlineMode ? [.offline] : HGShelfCategory.all }
 
     /// 底部胶囊收起时的高度、离底的距离；盒子 / 片名整体按它往上排
@@ -349,7 +349,10 @@ struct HGShelfHome: View {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .contentShape(Rectangle())
             .gesture(drag(g))
-            .simultaneousGesture(SpatialTapGesture().onEnded { tap($0.location, g: g) })
+            // iOS 16 兼容：SpatialTapGesture 是 iOS 17 的，用零距离拖拽取落点（位移大了不算点）
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onEnded { v in
+                if hypot(v.translation.width, v.translation.height) < 10 { tap(v.location, g: g) }
+            })
             .overlay {
                 if dockOpen {
                     Color.black.opacity(0.35).contentShape(Rectangle())
@@ -371,18 +374,18 @@ struct HGShelfHome: View {
             .background { HGShelfBackdrop(tint: tint) }
         }
         .environment(\.colorScheme, .dark)
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .hgToolbarVisibility(.hidden, for: .navigationBar)
         // 标签栏不垫底色：黑玻璃台面一直铺到底，标签栏玻璃透出台面
-        .toolbarBackgroundVisibility(.hidden, for: .tabBar)
+        .hgToolbarBackgroundVisibility(.hidden, for: .tabBar)
         .navigationTitle("首页")
         .task { await loadAccount() }
         .task(id: category.id) { await loadCategory() }
         .task(id: selectedItem?.id) { await loadTint() }
         .task(id: settledID) { await loadInfo() }
         .task(id: "\(settledID ?? "")|\(autoplay)|\(HGRootRouter.shared.player == nil)") { await autoPreview() }
-        .onChange(of: category.id) { _, _ in position = 0; anchorID = nil; heldOrder = [] }
-        .onChange(of: settledID) { _, id in if let id { anchorID = id } }
-        .onChange(of: items?.map(\.id) ?? []) { old, ids in
+        .hgOnChange(of: category.id) { _, _ in position = 0; anchorID = nil; heldOrder = [] }
+        .hgOnChange(of: settledID) { _, id in if let id { anchorID = id } }
+        .hgOnChange(of: items?.map(\.id) ?? []) { old, ids in
             guard dragOrigin == nil else { return }
             // 继续观看：刚看的那部排到了第一个，盒子跟过去；本来就停在第一个的，重排后还停在第一个
             if category.kind == .continueWatching, let first = ids.first, first != old.first,
@@ -394,11 +397,11 @@ struct HGShelfHome: View {
             guard let a = anchorID, let j = ids.firstIndex(of: a), j != selected else { return }
             position = CGFloat(j)
         }
-        .onChange(of: selected) { _, i in loadMoreIfNeeded(at: i) }
-        .onChange(of: sound) { _, on in preview.setMuted(!on) }
-        .onChange(of: autoplay) { _, on in if !on { preview.cancel() } }
+        .hgOnChange(of: selected) { _, i in loadMoreIfNeeded(at: i) }
+        .hgOnChange(of: sound) { _, on in preview.setMuted(!on) }
+        .hgOnChange(of: autoplay) { _, on in if !on { preview.cancel() } }
         // 设置是盖在上面的弹窗，这页不会消失：打开就停住，关掉从原处接着放
-        .onChange(of: router.settings) { _, open in if open { preview.pauseForSettings() } else { preview.resumeAfterSettings() } }
+        .hgOnChange(of: router.settings) { _, open in if open { preview.pauseForSettings() } else { preview.resumeAfterSettings() } }
         .onDisappear {
             // 只是盖上了播放页（专辑页还在底下）：盒面那台播放器已经交给播放页
             guard router.player == nil else { return }
@@ -600,7 +603,7 @@ struct HGShelfHome: View {
         return ViewThatFits(in: .horizontal) {
             row.frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
             ScrollView(.horizontal, showsIndicators: false) { row }
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .hgScrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.9),
                                              .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
         }
@@ -739,7 +742,7 @@ struct HGShelfHome: View {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(on ? AnyShapeStyle(HGShelfFont.gold) : AnyShapeStyle(Color.white.opacity(0.55)))
-                .contentTransition(.symbolEffect(.replace))
+                .hgContentTransitionSymbolReplace()
                 .frame(width: size, height: size)
                 .background(Circle().fill(.white.opacity(on ? 0.12 : 0.05)))
                 .overlay(Circle().strokeBorder(.white.opacity(on ? 0.28 : 0.12), lineWidth: 0.6))
@@ -970,17 +973,17 @@ struct HGShelfHome: View {
 
 // MARK: - 停稳后的盒面片段
 
-@MainActor @Observable
-final class HGShelfPreview {
+@MainActor
+final class HGShelfPreview: ObservableObject {
     static let shared = HGShelfPreview()
-    private(set) var player: AVPlayer?
-    private(set) var id: String?
-    @ObservationIgnored private var loader: HGStreamLoader?
-    @ObservationIgnored private var loopObs: NSObjectProtocol?
-    @ObservationIgnored private var gen = 0
+    @Published private(set) var player: AVPlayer?
+    @Published private(set) var id: String?
+    private var loader: HGStreamLoader?
+    private var loopObs: NSObjectProtocol?
+    private var gen = 0
     /// 盒面正在放的那一集
-    @ObservationIgnored private var vid: String?
-    @ObservationIgnored private var lifecycle: [NSObjectProtocol] = []
+    private var vid: String?
+    private var lifecycle: [NSObjectProtocol] = []
 
     /// 退出 App（上滑回桌面 / 切 App / 锁屏）那一下立刻静音停住，不等系统把后台音频掐掉；回来接着放
     private init() {
@@ -1003,7 +1006,7 @@ final class HGShelfPreview {
             },
         ]
     }
-    @ObservationIgnored private var wasMuted = true
+    private var wasMuted = true
 
     /// 从哪集哪秒放：继续观看按云端 / 本机断点；其余按本机进度，没有就第 1 集开头
     static func startPoint(_ it: HGShelfItem, detail d: HGDetail) -> (Int, Double) {
@@ -1019,13 +1022,13 @@ final class HGShelfPreview {
         return (min(d.episodes.count - 1, p?.episodeIndex ?? 0), p?.position ?? 0)
     }
 
-    @ObservationIgnored private var output: AVPlayerItemVideoOutput?
+    private var output: AVPlayerItemVideoOutput?
     /// 播放页刚关、播放器还在交回来的路上：盒面别自己另起一段（会从旧断点放，看着往回跳）
-    var awaitingReturn = false
+    @Published var awaitingReturn = false
     /// 播放页关掉那一刻放到的位置（和当时的钟点）：接回后播放器若退回了关键帧，按它纠正
-    @ObservationIgnored private var expected: (t: Double, wall: CFTimeInterval)?
+    private var expected: (t: Double, wall: CFTimeInterval)?
     func expect(_ t: Double) { expected = t.isFinite ? (t, CACurrentMediaTime()) : nil }
-    @ObservationIgnored private var fixTask: Task<Void, Never>?
+    private var fixTask: Task<Void, Never>?
 
     /// 接回后 2 秒内盯着：位置比该到的地方落后就精确跳回去（画面层重挂会让播放器从前一个关键帧重解）
     private func guardRewind(_ p: AVPlayer) {
@@ -1094,8 +1097,8 @@ final class HGShelfPreview {
     }
 
     /// 交给播放页后还挂在盒面上的那块画面（同一台播放器）
-    private(set) var linger: AVPlayer?
-    private(set) var lingerID: String?
+    @Published private(set) var linger: AVPlayer?
+    @Published private(set) var lingerID: String?
     func dropLinger(_ p: AVPlayer) {
         guard linger === p else { return }
         linger = nil; lingerID = nil
@@ -1182,7 +1185,7 @@ struct HGShelfVideo: UIViewRepresentable {
     func makeUIView(context: Context) -> PlayerView { let v = PlayerView(); v.isUserInteractionEnabled = false; v.attach(player); return v }
     func updateUIView(_ v: PlayerView, context: Context) { v.attach(player) }
 
-    final class PlayerView: UIView {
+ final class PlayerView: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
         private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
         private var ready: NSKeyValueObservation?

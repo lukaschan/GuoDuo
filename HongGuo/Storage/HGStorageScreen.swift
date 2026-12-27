@@ -89,7 +89,7 @@ struct DYStorageScreen: View {
             #endif
         }
         .refreshable { await refresh() }
-        .onChange(of: cacheLimitMB) { _, _ in
+        .hgOnChange(of: cacheLimitMB) { _, _ in
             Task {
                 await HGMediaCache.shared.enforceLimit()
                 await refresh()

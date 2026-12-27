@@ -1,0 +1,378 @@
+import SwiftUI
+import UIKit
+
+// iOS 16 兼容层（fork 新增）：上游最低 iOS 18.4，这里把 iOS 17/18 的 SwiftUI API
+// 逐个垫回 iOS 16。调用点统一改成 hg 前缀，高版本系统仍走系统实现，iOS 16 走等价或降级实现。
+// 合并上游时新出现的 hg 前缀冲突以本文件为准。
+
+extension Animation {
+    /// iOS 17 的 .snappy
+    static var hgSnappy: Animation { .spring(response: 0.35, dampingFraction: 0.85) }
+    static func hgSnappy(duration: Double, extraBounce: Double = 0) -> Animation {
+        .spring(response: duration, dampingFraction: max(0.5, 0.85 - extraBounce))
+    }
+    /// iOS 17 的 .spring(duration:bounce:)
+    static func hgSpring(duration: Double, bounce: Double = 0) -> Animation {
+        .spring(response: duration, dampingFraction: max(0.5, 1 - bounce))
+    }
+}
+
+extension View {
+    /// iOS 18 的 toolbarVisibility；iOS 16 用 toolbar(_:for:)
+    @ViewBuilder func hgToolbarVisibility(_ visibility: Visibility, for placement: ToolbarPlacement) -> some View {
+        if #available(iOS 18.0, *) {
+            toolbarVisibility(visibility, for: placement)
+        } else {
+            toolbar(visibility, for: placement)
+        }
+    }
+
+    /// iOS 18 的 toolbarBackgroundVisibility；iOS 16 用 toolbarBackground(_:for:)
+    @ViewBuilder func hgToolbarBackgroundVisibility(_ visibility: Visibility, for placement: ToolbarPlacement) -> some View {
+        if #available(iOS 18.0, *) {
+            toolbarBackgroundVisibility(visibility, for: placement)
+        } else {
+            toolbarBackground(visibility, for: placement)
+        }
+    }
+
+    /// iOS 17 的 toolbarColorScheme；iOS 16 标签栏本就隐藏，直接跳过
+    @ViewBuilder func hgToolbarColorScheme(_ scheme: ColorScheme?, for placement: ToolbarPlacement) -> some View {
+        if #available(iOS 17.0, *) {
+            toolbarColorScheme(scheme, for: placement)
+        } else {
+            self
+        }
+    }
+
+    /// iOS 17 的 safeAreaPadding；iOS 16 用普通 padding 占位
+    @ViewBuilder func hgSafeAreaPadding(_ edges: Edge.Set, _ length: CGFloat) -> some View {
+        if #available(iOS 17.0, *) {
+            safeAreaPadding(edges, length)
+        } else {
+            padding(edges, length)
+        }
+    }
+
+    /// iOS 16.4 的 scrollBounceBehavior；iOS 16.0–16.3 跳过（默认可弹）
+    @ViewBuilder func hgScrollBounceBehavior(_ behavior: HGScrollBounceBehavior, axes: Axis.Set = [.vertical, .horizontal]) -> some View {
+        if #available(iOS 16.4, *) {
+            scrollBounceBehavior(behavior.system, axes: axes)
+        } else {
+            self
+        }
+    }
+
+    /// iOS 16.4 的 presentationBackground；iOS 16.0–16.3 用系统默认面板底
+    @ViewBuilder func hgPresentationBackground<S: ShapeStyle>(_ style: S) -> some View {
+        if #available(iOS 16.4, *) {
+            presentationBackground(style)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder func hgPresentationBackground<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        if #available(iOS 16.4, *) {
+            presentationBackground(content: content)
+        } else {
+            self
+        }
+    }
+
+    /// iOS 17 的 scrollClipDisabled；iOS 16 无等价物，跳过（内容按原样裁剪）
+    @ViewBuilder func hgScrollClipDisabled() -> some View {
+        if #available(iOS 17.0, *) {
+            scrollClipDisabled()
+        } else {
+            self
+        }
+    }
+
+    /// iOS 17 的 contentTransition(.symbolEffect(.replace))
+    @ViewBuilder func hgContentTransitionSymbolReplace() -> some View {
+        if #available(iOS 17.0, *) {
+            contentTransition(.symbolEffect(.replace))
+        } else {
+            self
+        }
+    }
+
+    /// iOS 17 的双参数 onChange（含 initial:）
+    func hgOnChange<V: Equatable>(of value: V, initial: Bool = false,
+                                  _ action: @escaping (V, V) -> Void) -> some View {
+        modifier(HGOnChangeModifier(value: value, initial: initial, action: action))
+    }
+
+    /// iOS 18 的 onGeometryChange
+    func hgOnGeometryChange<V: Equatable>(for type: V.Type,
+                                          of transform: @escaping (GeometryProxy) -> V,
+                                          action: @escaping (V) -> Void) -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { action(transform(proxy)) }
+                    .onChange(of: transform(proxy)) { action($0) }
+            }
+        }
+    }
+
+    /// iOS 17 的 sensoryFeedback(_:trigger:)
+    func hgSensoryFeedback<T: Equatable>(_ feedback: HGSensoryFeedback, trigger: T) -> some View {
+        hgOnChange(of: trigger) { _, _ in feedback.play() }
+    }
+
+    /// iOS 17 的 sensoryFeedback(trigger:_:)
+    func hgSensoryFeedback<T: Equatable>(trigger: T,
+                                         _ feedback: @escaping (T, T) -> HGSensoryFeedback?) -> some View {
+        hgOnChange(of: trigger) { old, new in feedback(old, new)?.play() }
+    }
+}
+
+enum HGScrollBounceBehavior {
+    case basedOnSize, always, never
+    @available(iOS 16.4, *)
+    var system: ScrollBounceBehavior {
+        switch self {
+        case .basedOnSize: .basedOnSize
+        case .always: .always
+        case .never: .never
+        }
+    }
+}
+
+private struct HGOnChangeModifier<V: Equatable>: ViewModifier {
+    let value: V
+    let initial: Bool
+    let action: (V, V) -> Void
+    @State private var previous: V?
+    @State private var appeared = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: value) { new in
+                action(previous ?? new, new)
+                previous = new
+            }
+            .onAppear {
+                if initial, !appeared { action(value, value) }
+                appeared = true
+                previous = value
+            }
+    }
+}
+
+/// iOS 17 的 SensoryFeedback（只覆盖本 App 用到的几种）
+struct HGSensoryFeedback {
+    enum Weight { case light, medium, heavy }
+    private enum Kind { case selection, impact(Weight, Double), success, warning, error }
+    private let kind: Kind
+    private init(_ kind: Kind) { self.kind = kind }
+
+    static var selection: HGSensoryFeedback { .init(.selection) }
+    static var success: HGSensoryFeedback { .init(.success) }
+    static var warning: HGSensoryFeedback { .init(.warning) }
+    static var error: HGSensoryFeedback { .init(.error) }
+    static func impact(weight: Weight = .medium, intensity: Double = 1) -> HGSensoryFeedback {
+        .init(.impact(weight, intensity))
+    }
+
+    func play() {
+        switch kind {
+        case .selection:
+            UISelectionFeedbackGenerator().selectionChanged()
+        case .impact(let weight, let intensity):
+            let style: UIImpactFeedbackGenerator.FeedbackStyle = switch weight {
+            case .light: .light
+            case .medium: .medium
+            case .heavy: .heavy
+            }
+            UIImpactFeedbackGenerator(style: style).impactOccurred(intensity: intensity)
+        case .success:
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .warning:
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        case .error:
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+        }
+    }
+}
+
+/// iOS 17 的 ContentUnavailableView（只覆盖 title + systemImage 一种用法）
+struct ContentUnavailableView: View {
+    let title: String
+    let systemImage: String
+    init(_ title: String, systemImage: String) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 44))
+                .foregroundStyle(.secondary)
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
+    }
+}
+
+// MARK: - iOS 16 竖滑分页（替代 scrollTargetBehavior + scrollPosition）
+
+/// 放在 ScrollView 内容的 background 里：找到承载的 UIScrollView，打开 pagingEnabled，
+/// 用 KVO 把当前页报回 selection；selection 被外部改动时滚到对应页。
+struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
+    let ids: [ID]
+    @Binding var selection: ID?
+    var onMoving: ((Bool) -> Void)?
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> Probe {
+        let v = Probe()
+        v.isUserInteractionEnabled = false
+        v.backgroundColor = .clear
+        v.coordinator = context.coordinator
+        context.coordinator.update(ids: ids, selection: $selection, onMoving: onMoving)
+        return v
+    }
+
+    func updateUIView(_ uiView: Probe, context: Context) {
+        context.coordinator.update(ids: ids, selection: $selection, onMoving: onMoving)
+        uiView.attach()
+    }
+
+    final class Probe: UIView {
+        weak var coordinator: Coordinator?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            attach()
+        }
+        func attach() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let coordinator else { return }
+                var p = superview
+                while let x = p, !(x is UIScrollView) { p = x.superview }
+                if let sv = p as? UIScrollView { coordinator.attach(sv) }
+            }
+        }
+    }
+
+    final class Coordinator: NSObject {
+        private weak var scrollView: UIScrollView?
+        private var observation: NSKeyValueObservation?
+        private var ids: [ID] = []
+        private var selection: Binding<ID?>?
+        private var onMoving: ((Bool) -> Void)?
+        private var lastReported: ID?
+        private var moving = false
+
+        func update(ids: [ID], selection: Binding<ID?>, onMoving: ((Bool) -> Void)?) {
+            self.ids = ids
+            self.selection = selection
+            self.onMoving = onMoving
+            syncToSelection(animated: true)
+        }
+
+        func attach(_ sv: UIScrollView) {
+            if scrollView === sv { syncToSelection(animated: false); return }
+            scrollView = sv
+            sv.isPagingEnabled = true
+            sv.decelerationRate = .fast
+            sv.scrollsToTop = false
+            observation = sv.observe(\.contentOffset, options: [.new]) { [weak self] sv, _ in
+                self?.offsetChanged(sv)
+            }
+            syncToSelection(animated: false)
+        }
+
+        private func syncToSelection(animated: Bool) {
+            guard let sv = scrollView, let sel = selection?.wrappedValue,
+                  sel != lastReported, let idx = ids.firstIndex(of: sel),
+                  sv.bounds.height > 0, !sv.isDragging, !sv.isDecelerating else { return }
+            let target = CGFloat(idx) * sv.bounds.height - sv.adjustedContentInset.top
+            lastReported = sel
+            if abs(sv.contentOffset.y - target) > 1 {
+                sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: target), animated: animated)
+            }
+        }
+
+        private func offsetChanged(_ sv: UIScrollView) {
+            guard sv.bounds.height > 0, !ids.isEmpty else { return }
+            let raw = (sv.contentOffset.y + sv.adjustedContentInset.top) / sv.bounds.height
+            let page = min(max(Int(raw.rounded()), 0), ids.count - 1)
+            let id = ids[page]
+            if id != lastReported {
+                lastReported = id
+                if selection?.wrappedValue != id {
+                    DispatchQueue.main.async { [weak self] in self?.selection?.wrappedValue = id }
+                }
+            }
+            let nowMoving = sv.isDragging || sv.isDecelerating
+                || abs(raw - CGFloat(page)) > 0.01
+            if nowMoving != moving {
+                moving = nowMoving
+                let cb = onMoving
+                DispatchQueue.main.async { cb?(nowMoving) }
+            }
+        }
+    }
+}
+
+// MARK: - iOS 16 滚动偏移探针（替代 onScrollGeometryChange）
+
+/// 放在 ScrollView 内容的 background 里，回调 contentOffset.y + 顶部内边距。
+struct HGScrollOffsetProbe: UIViewRepresentable {
+    let action: (CGFloat) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(action: action) }
+
+    func makeUIView(context: Context) -> Probe {
+        let v = Probe()
+        v.isUserInteractionEnabled = false
+        v.backgroundColor = .clear
+        v.coordinator = context.coordinator
+        return v
+    }
+
+    func updateUIView(_ uiView: Probe, context: Context) {
+        context.coordinator.action = action
+        uiView.attach()
+    }
+
+    final class Probe: UIView {
+        weak var coordinator: Coordinator?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            attach()
+        }
+        func attach() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let coordinator else { return }
+                var p = superview
+                while let x = p, !(x is UIScrollView) { p = x.superview }
+                if let sv = p as? UIScrollView { coordinator.attach(sv) }
+            }
+        }
+    }
+
+    final class Coordinator: NSObject {
+        var action: (CGFloat) -> Void
+        private weak var scrollView: UIScrollView?
+        private var observation: NSKeyValueObservation?
+        init(action: @escaping (CGFloat) -> Void) { self.action = action }
+
+        func attach(_ sv: UIScrollView) {
+            guard scrollView !== sv else { return }
+            scrollView = sv
+            observation = sv.observe(\.contentOffset, options: [.new]) { [weak self] sv, _ in
+                guard let self else { return }
+                let y = sv.contentOffset.y + sv.adjustedContentInset.top
+                DispatchQueue.main.async { self.action(y) }
+            }
+        }
+    }
+}

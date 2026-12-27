@@ -29,15 +29,15 @@ enum HGRailMemo {
 struct HGFeedChrome { let id: String; let size: CGSize; let view: AnyView; var bare = false }
 /// 沉浸式开关：右侧栏「沉浸式」按钮（本次打开 App 有效）+ 设置里的「自动沉浸式」。
 /// 开着时：播放满 5 秒自动藏菜单；暂停立刻出菜单；继续播放再过 5 秒又藏起来。
-@MainActor @Observable final class HGImmersive {
+@MainActor final class HGImmersive: ObservableObject {
     static let shared = HGImmersive()
     /// v2：默认开（2026-12 老板定：沉浸式默认开，只留按钮开关，不再用双指右滑）
     static let autoKey = "hg.immersive.auto.v2"
     static let delay: Double = 5
     /// 手动点过按钮就以它为准；设置里改了自动开关时清掉
-    var override: Bool?
+    @Published var override: Bool?
     /// 推荐页上一部是不是正处在沉浸式：滑到下一部接着沉浸，不先闪 5 秒菜单
-    var lastClean = false
+    @Published var lastClean = false
     func isOn(auto: Bool) -> Bool { override ?? auto }
 }
 
@@ -76,9 +76,9 @@ struct HGPlayerScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var hSize
-    @State private var session: HGPlaybackSession
+    @StateObject private var session: HGPlaybackSession
     @State private var page: Int?
-    @State private var library = HGLibrary.shared
+    @StateObject private var library = HGLibrary.shared
 
     @AppStorage("hg.danmaku.on") private var danmakuOn = true
     @AppStorage(HGAppearance.key) private var appearance = HGAppearance.dark.rawValue
@@ -111,7 +111,7 @@ struct HGPlayerScreen: View {
     @AppStorage(HGCameraCutout.innerStatusKey) private var innerStatus = false
     /// 正在 Duo 展开内屏上（量播放层大小得出，开合时跟着变）
     @State private var onInner = false
-    @State private var immersive = HGImmersive.shared
+    @StateObject private var immersive = HGImmersive.shared
     @State private var cleanTask: Task<Void, Never>?
     /// 首次进视频：双指左滑进全集的动画提示（只出一次，几秒后自动消失）
     @State private var twoFingerHint = false
@@ -150,7 +150,7 @@ struct HGPlayerScreen: View {
     }
     /// 普通投屏：选电视 / 当前投屏状态
     @State private var castPickerShown = false
-    @State private var cast = HGCastSession.shared
+    @StateObject private var cast = HGCastSession.shared
     @State private var commentTip = false
     @State private var commentTipTask: Task<Void, Never>?
     /// 评论是否占着一侧（侧滑 / 半折常驻）：本视图自己的 body 里算出来，不能用环境值读回自己
@@ -182,14 +182,14 @@ struct HGPlayerScreen: View {
     private let feed: HGFeedHooks?
 
     init(request: HGPlayerRequest) {
-        _session = State(initialValue: HGPlaybackSession.session(for: request))
-        _page = State(initialValue: request.index)
+        _session = StateObject(wrappedValue: HGPlaybackSession.session(for: request))
+        _page = StateObject(wrappedValue: request.index)
         feed = nil
     }
 
     init(feedSession: HGPlaybackSession, hooks: HGFeedHooks) {
-        _session = State(initialValue: feedSession)
-        _page = State(initialValue: feedSession.index)
+        _session = StateObject(wrappedValue: feedSession)
+        _page = StateObject(wrappedValue: feedSession.index)
         feed = hooks
     }
 
@@ -203,7 +203,7 @@ struct HGPlayerScreen: View {
         if feed == nil {
             NavigationStack {
                 playerBody
-                    .toolbarVisibility(.hidden, for: .navigationBar)
+                    .hgToolbarVisibility(.hidden, for: .navigationBar)
                     .navigationDestination(isPresented: $detailShown) {
                         HGDetailView(series: session.series, onPlay: { playFromDetail($0) })
                     }
@@ -317,10 +317,10 @@ struct HGPlayerScreen: View {
             .frame(width: outer.size.width, height: outer.size.height, alignment: .topLeading)
             .background(Color.black.ignoresSafeArea())
             // 书本姿态：右边是常驻选集，视频上照常显示完整菜单栏（右侧 DouDuo 液态玻璃栏）
-            .onChange(of: layout.showsPane && !(layout.resident && layout.sideBySide && !showsComments), initial: true) { _, v in commentsInPane = v }
-            .onChange(of: layout.resident && !layout.sideBySide, initial: true) { _, v in consoleShown = v }
-            .animation(.snappy, value: layout.showsPane)
-            .animation(.snappy, value: layout.resident)
+            .hgOnChange(of: layout.showsPane && !(layout.resident && layout.sideBySide && !showsComments), initial: true) { _, v in commentsInPane = v }
+            .hgOnChange(of: layout.resident && !layout.sideBySide, initial: true) { _, v in consoleShown = v }
+            .animation(.hgSnappy, value: layout.showsPane)
+            .animation(.hgSnappy, value: layout.resident)
             .dyBottomSheet(isPresented: Binding(
                 get: { showsComments && !layout.sideBySide && !layout.resident },
                 set: { if !layout.sideBySide && !layout.resident { showComments = $0 } }
@@ -331,12 +331,12 @@ struct HGPlayerScreen: View {
             }
         }
         .background {
-            GeometryReader { g in Color.clear.onChange(of: g.safeAreaInsets, initial: true) { _, v in layerInsets = v } }
+            GeometryReader { g in Color.clear.hgOnChange(of: g.safeAreaInsets, initial: true) { _, v in layerInsets = v } }
         }
         .modifier(DYHingeStateRoot())
         .ignoresSafeArea()
         .background {
-            GeometryReader { g in Color.clear.onChange(of: g.size, initial: true) { _, v in onInner = HGCameraCutout.isInner(v) } }.ignoresSafeArea()
+            GeometryReader { g in Color.clear.hgOnChange(of: g.size, initial: true) { _, v in onInner = HGCameraCutout.isInner(v) } }.ignoresSafeArea()
         }
         // 沉浸式（菜单藏起、状态栏也藏）：进度画成一圈套在灵动岛 / 外屏前摄外面；半折叠触控板有自己的进度条，不画
         .overlay {
@@ -348,8 +348,8 @@ struct HGPlayerScreen: View {
         .statusBarHidden(clean && !keepsStatus)
         .persistentSystemOverlays(clean ? .hidden : .automatic)
         .overlay(alignment: .top) { toastView }
-        .onChange(of: navMoreOpen) { _, open in if !open { moreSub = nil } }
-        .onChange(of: consoleShown) { _, _ in navMoreOpen = false }
+        .hgOnChange(of: navMoreOpen) { _, open in if !open { moreSub = nil } }
+        .hgOnChange(of: consoleShown) { _, _ in navMoreOpen = false }
         .sheet(isPresented: $castPickerShown) {
             NavigationStack { HGCastPicker { t in startCast(t) } }.presentationDetents([.medium, .large])
         }
@@ -393,16 +393,16 @@ struct HGPlayerScreen: View {
             if feed == nil { session.hide() }
             HGOrientation.playerDisappeared()
         }
-        .onChange(of: scenePhase) { _, phase in
+        .hgOnChange(of: scenePhase) { _, phase in
             if phase == .background, !HGBackgroundPlayback.enabled, !session.pip.active, !session.pip.starting { session.pauseForBackground() }
         }
-        .onChange(of: session.lockedBoost) { _, _ in restartLockBadgeTimer() }
-        .onChange(of: sleepTimer.firedCount) { _, _ in flash("定时关闭：已暂停", seconds: 3) }
-        .onChange(of: session.index, initial: true) { _, _ in prefetchLaterSeasons() }
-        .onChange(of: clean) { _, v in restartLockBadgeTimer(); immersive.lastClean = v }
+        .hgOnChange(of: session.lockedBoost) { _, _ in restartLockBadgeTimer() }
+        .hgOnChange(of: sleepTimer.firedCount) { _, _ in flash("定时关闭：已暂停", seconds: 3) }
+        .hgOnChange(of: session.index, initial: true) { _, _ in prefetchLaterSeasons() }
+        .hgOnChange(of: clean) { _, v in restartLockBadgeTimer(); immersive.lastClean = v }
         // 沉浸式：播放满 5 秒藏菜单；暂停立刻出菜单
-        .onChange(of: wantsAutoClean, initial: true) { _, want in scheduleClean(want) }
-        .onChange(of: pausedByUser) { _, paused in
+        .hgOnChange(of: wantsAutoClean, initial: true) { _, want in scheduleClean(want) }
+        .hgOnChange(of: pausedByUser) { _, paused in
             // 桌面触控板：单击就是暂停 / 继续，沉浸式只由双指右滑开关，暂停不退出
             if paused && clean && !consoleShown { withAnimation(.easeOut(duration: 0.2)) { clean = false } }
         }
@@ -415,7 +415,7 @@ struct HGPlayerScreen: View {
         // 看视频的页面不跟白天模式：始终深色
         .environment(\.colorScheme, .dark)
         // 详情页回来（边缘右滑 / 返回键 / 详情里点了集数）：跟推荐页一样接着放
-        .onChange(of: detailShown) { _, shown in
+        .hgOnChange(of: detailShown) { _, shown in
             guard !shown else { return }
             if resumeAfterDetail { session.resumeIfSuspended() }
             resumeAfterDetail = false
@@ -562,31 +562,28 @@ struct HGPlayerScreen: View {
                             .id(i)
                     }
                 }
-                .scrollTargetLayout()
-                .hgDisableScrollToTop()   // 点屏幕顶部不再跳回第 1 集
+                // iOS 16 兼容：scrollTargetBehavior/scrollPosition/onScrollPhaseChange 是 iOS 17/18 的，
+                // 改用 UIScrollView pagingEnabled + KVO 报页与 moving 状态（见 HGCompat16）
+                .background(HGPagingProbe(ids: Array(session.episodes.indices), selection: $page) { moving in
+                    pagerIdleTask?.cancel()
+                    if moving {
+                        if !pagerMoving { pagerMoving = true }
+                    } else {
+                        pagerIdleTask = Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(300))
+                            guard !Task.isCancelled else { return }
+                            pagerMoving = false
+                        }
+                    }
+                }.frame(width: 0, height: 0))
             }
-            // 按页对齐（不是按视口高度整倍数翻）：页高和视口差零点几点时，翻多集也不会越积越偏
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
-            .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
             .scrollDisabled(seeking)
-            .onScrollPhaseChange { _, phase in
-                pagerIdleTask?.cancel()
-                if phase != .idle {
-                    if !pagerMoving { pagerMoving = true }
-                } else {
-                    pagerIdleTask = Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(300))
-                        guard !Task.isCancelled else { return }
-                        pagerMoving = false
-                    }
-                }
-            }
             .ignoresSafeArea()
             .background(Color.black)
             .offset(x: edgeOffset)
             // 翻页即切集：下一集的播放器早已挂在它那一页上，切集只是转正，不拆不装
-            .onChange(of: page) { _, p in
+            .hgOnChange(of: page) { _, p in
                 guard let p, p != session.index else { return }
                 // 刚转屏：页高变了，滚动位置会落到别的页上，不是用户翻页——滚回当前集，不切
                 if Date() < resizeGuard {
@@ -595,7 +592,7 @@ struct HGPlayerScreen: View {
                 }
                 session.go(to: p)
             }
-            .onChange(of: geo.size) { _, s in
+            .hgOnChange(of: geo.size) { _, s in
                 resizeGuard = Date().addingTimeInterval(0.8)
                 HGTrace.log("pager 尺寸变了 \(Int(s.width))x\(Int(s.height))，停在 ep\(session.index + 1)")
                 proxy.scrollTo(session.index, anchor: .top); page = session.index
@@ -608,13 +605,13 @@ struct HGPlayerScreen: View {
                 }
             }
             // 回前台兜底：后台里那次对齐可能没生效，回来按当前页高重新对准当前集
-            .onChange(of: scenePhase) { _, phase in
+            .hgOnChange(of: scenePhase) { _, phase in
                 guard phase == .active, !pagerMoving else { return }
                 resizeGuard = Date().addingTimeInterval(0.8)
                 proxy.scrollTo(session.index, anchor: .top); page = session.index
                 HGTrace.log("pager 回前台对齐 ep\(session.index + 1)")
             }
-            .onChange(of: session.index) { _, i in if page != i { withAnimation(.easeInOut(duration: 0.3)) { page = i } } }
+            .hgOnChange(of: session.index) { _, i in if page != i { withAnimation(.easeInOut(duration: 0.3)) { page = i } } }
             // scrollPosition 的初值对 LazyVStack 不生效：首帧后显式滚到起始集
             .onAppear { proxy.scrollTo(session.index, anchor: .top); page = session.index }
             .task(id: session.series.cover) {
@@ -699,7 +696,7 @@ struct HGPlayerScreen: View {
                     onSeekEnded: { if seeking { session.seek(to: seekPreview); seeking = false; session.endPreview() } },
                     onEdgeChanged: { if feed == nil { edgeOffset = $0 } },
                     onEdgeEnded: { dx, v, w in
-                        if feed == nil, dx > w * 0.3 || v > 800 { dismiss() } else { withAnimation(.spring(duration: 0.25)) { edgeOffset = 0 } }
+                        if feed == nil, dx > w * 0.3 || v > 800 { dismiss() } else { withAnimation(.hgSpring(duration: 0.25)) { edgeOffset = 0 } }
                     },
                     verticalFirst: true,
                     onPinchBegan: {},
@@ -741,7 +738,7 @@ struct HGPlayerScreen: View {
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) { tapKey = false }
         }
-        .onChange(of: session.index) { _, _ in tapKey = false }
+        .hgOnChange(of: session.index) { _, _ in tapKey = false }
         // 推荐页：菜单栏不画在这一页里（页会跟着手指滑）——交给推荐页，画在滚动视图外面的固定层（DouDuo DYActiveVideoActionsKey 同款）
         .preference(key: HGFeedChromeKey.self,
                     value: feed != nil && i == session.index ? HGFeedChrome(id: ep.vid, size: size, view: AnyView(chromeLayer(ep)), bare: clean || (minimal && !pausedByUser)) : nil)
@@ -1004,7 +1001,7 @@ struct HGPlayerScreen: View {
     private func showCommentTip() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         commentTipTask?.cancel()
-        withAnimation(.snappy) { commentTip = true }
+        withAnimation(.hgSnappy) { commentTip = true }
         commentTipTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(2.5))
             guard !Task.isCancelled else { return }
@@ -1222,7 +1219,7 @@ struct HGPlayerScreen: View {
     // MARK: 「更多」气泡里的二级页
 
     private enum MoreSub { case quality, rate, danmaku, sleep, tv }
-    private var sleepTimer: HGSleepTimer { .shared }
+    @StateObject private var sleepTimer = HGSleepTimer.shared
 
     private func openMoreSub(_ sub: MoreSub) {
         withAnimation(.easeOut(duration: 0.2)) { moreSub = sub }
@@ -1436,7 +1433,7 @@ struct HGPlayerScreen: View {
 
     /// 画面中间冒一个心
     private func likeBurst() {
-        withAnimation(.spring(duration: 0.25)) { heartBurst = true }
+        withAnimation(.hgSpring(duration: 0.25)) { heartBurst = true }
         Task { try? await Task.sleep(for: .milliseconds(650)); withAnimation(.easeOut(duration: 0.2)) { heartBurst = false } }
     }
 
@@ -1918,6 +1915,23 @@ struct HGRailMorphEffect: ViewModifier {
     /// 动画进行中才插进来的视图拿不到中间值（直接是终值、整列蹦出来）→ 自己从 0 长到 1
     @State private var own: CGFloat = 1
     func body(content: Content) -> some View {
+        // iOS 16 兼容：visualEffect 是 iOS 17 的，16 上退到只做透明度（进场动画弱一点）
+        if #available(iOS 17.0, *) {
+            morphing(content)
+        } else {
+            content.opacity(Double(min(1, morph * own * 1.6)))
+                .onAppear { startOwn() }
+        }
+    }
+
+    private func startOwn() {
+        guard let t = enterAt, Date().timeIntervalSince(t) < 1.5 else { return }
+        own = 0
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { own = 1 }
+    }
+
+    @available(iOS 17.0, *)
+    private func morphing(_ content: Content) -> some View {
         content.visualEffect { [cap = capsule, m = morph * own] c, proxy in
             let f = proxy.frame(in: .global)
             let dx = cap.map { $0.midX - f.midX } ?? 0
@@ -1929,11 +1943,7 @@ struct HGRailMorphEffect: ViewModifier {
                 .opacity(Double(min(1, m * 1.6)))
                 .blur(radius: (1 - m) * 6)
         }
-        .onAppear {
-            guard let t = enterAt, Date().timeIntervalSince(t) < 1.5 else { return }
-            own = 0
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) { own = 1 }
-        }
+        .onAppear { startOwn() }
     }
 }
 
@@ -1944,20 +1954,20 @@ extension View {
     /// 面板底：iOS 26 液态玻璃（透出后面的视频），老系统退到 ultraThinMaterial
     @ViewBuilder func hgGlassPanelBackground() -> some View {
         if #available(iOS 26.0, *) {
-            self.presentationBackground { Color.clear.glassEffect(.regular, in: .rect) }
+            self.hgPresentationBackground { Color.clear.glassEffect(.regular, in: .rect) }
         } else {
-            self.presentationBackground(.ultraThinMaterial)
+            self.hgPresentationBackground(.ultraThinMaterial)
         }
     }
 
     /// 选集列表：跟「更多」气泡同一种深色玻璃
     @ViewBuilder func hgDarkGlassPanelBackground() -> some View {
         if #available(iOS 26.0, *) {
-            self.presentationBackground {
+            self.hgPresentationBackground {
                 Color.clear.glassEffect(.regular.tint(Color.black.opacity(0.6)), in: .rect).environment(\.colorScheme, .dark)
             }
         } else {
-            self.presentationBackground { Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark) }
+            self.hgPresentationBackground { Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark) }
         }
     }
 
@@ -2024,7 +2034,7 @@ struct HGTwoFingerHint: View {
 // MARK: - 跟着播放进度刷的小视图（菜单栏本体不读进度，不跟着每 0.25 秒重算）
 
 struct HGProgressBar: View {
-    let session: HGPlaybackSession
+    @ObservedObject var session: HGPlaybackSession
     @Binding var seeking: Bool
     @Binding var seekPreview: Double
     var body: some View {
@@ -2053,7 +2063,7 @@ struct HGProgressBar: View {
 }
 
 struct HGProgressRing: View {
-    let session: HGPlaybackSession
+    @ObservedObject var session: HGPlaybackSession
     let seeking: Bool
     let seekPreview: Double
     let lineWidth: CGFloat
@@ -2072,7 +2082,7 @@ struct HGProgressRing: View {
 
 /// 弹幕时钟每 0.25 秒同步一次：只让弹幕层自己读，播放页整页不跟着刷
 struct HGDanmakuHost: View {
-    let session: HGPlaybackSession
+    @ObservedObject var session: HGPlaybackSession
     let topInset: CGFloat
     let fullPane: Bool
     let page: CGSize
@@ -2099,7 +2109,7 @@ struct HGDanmakuHost: View {
 
 /// 手势层的无障碍值（UI 测试读「playing-N」「pos=」）：单独 modifier，进度变了只刷它
 struct HGSurfaceA11y: ViewModifier {
-    let session: HGPlaybackSession
+    @ObservedObject var session: HGPlaybackSession
     let current: Bool
     let number: Int
     func body(content: Content) -> some View {

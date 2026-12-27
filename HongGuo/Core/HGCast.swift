@@ -190,9 +190,9 @@ final class HGOnce: @unchecked Sendable {
 
 // MARK: - 发现
 
-@MainActor @Observable final class HGCastBrowser: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
-    var found: [HGCastTarget] = []
-    var scanning = false
+@MainActor final class HGCastBrowser: NSObject, NetServiceBrowserDelegate, NetServiceDelegate , ObservableObject {
+    @Published var found: [HGCastTarget] = []
+    @Published var scanning = false
     private var browser: NetServiceBrowser?
     private var resolving: [NetService] = []
     private var sweep: Task<Void, Never>?
@@ -557,13 +557,13 @@ final class HGAirPlayVideo: @unchecked Sendable {
 
 // MARK: - 投屏会话
 
-@MainActor @Observable final class HGCastSession {
+@MainActor final class HGCastSession: ObservableObject {
     static let shared = HGCastSession()
-    private(set) var target: HGCastTarget?
-    private(set) var title = ""
+    @Published private(set) var target: HGCastTarget?
+    @Published private(set) var title = ""
     /// 电视上放的那集（手机可能已经划到别的视频了）
-    private(set) var vid: String?
-    var note: String?
+    @Published private(set) var vid: String?
+    @Published var note: String?
     private var airplay: HGAirPlayVideo?
 
     var active: Bool { target != nil }

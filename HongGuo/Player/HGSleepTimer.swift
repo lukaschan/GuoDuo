@@ -1,8 +1,8 @@
 import Foundation
 
 /// 定时关闭：到点或再看完几集后暂停。全局一份，换集、换剧、转屏都不丢；不跨 App 重启
-@MainActor @Observable
-final class HGSleepTimer {
+@MainActor
+final class HGSleepTimer: ObservableObject {
     static let shared = HGSleepTimer()
 
     static let minuteOptions = [15, 30, 60, 90]
@@ -10,11 +10,11 @@ final class HGSleepTimer {
 
     enum Mode: Equatable { case off, minutes(Int), episodes(Int) }
 
-    private(set) var mode = Mode.off
-    private(set) var minutesLeft = 0
-    private(set) var episodesLeft = 0
+    @Published private(set) var mode = Mode.off
+    @Published private(set) var minutesLeft = 0
+    @Published private(set) var episodesLeft = 0
     /// 每触发一次加 1，播放页据此弹提示
-    private(set) var firedCount = 0
+    @Published private(set) var firedCount = 0
 
     private var task: Task<Void, Never>?
     private let sessions = NSHashTable<HGPlaybackSession>.weakObjects()

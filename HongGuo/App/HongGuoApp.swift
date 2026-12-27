@@ -52,7 +52,7 @@ struct HongGuoApp: App {
             HGRootView()
                 .tint(HGTheme.accent)
                 .onAppear { HGAppearance.applyToWindows(appearance) }
-                .onChange(of: appearance) { _, v in HGAppearance.applyToWindows(v) }
+                .hgOnChange(of: appearance) { _, v in HGAppearance.applyToWindows(v) }
         }
     }
 }
@@ -102,29 +102,29 @@ struct HGSideTabRail: View {
 }
 
 /// 根级小路由：右侧胶囊里的「链接」键 → 发现页弹粘贴链接面板
-@MainActor @Observable final class HGRootRouter {
+@MainActor final class HGRootRouter: ObservableObject {
     static let shared = HGRootRouter()
     /// 播放页挂在根上，不挂在各个 tab 页上：外屏竖转横时系统把标签栏变竖栏、重建 tab 页，
     /// 挂在 tab 页上的播放页会被跟着拆掉重建（真机日志：一次转屏重建 4 遍 = 黑一下闪一下）
-    var player: HGPlayerRequest?
+    @Published var player: HGPlayerRequest?
     /// 推荐页横屏返回键 → 切到发现
-    var tabRequest: HGRootTab?
+    @Published var tabRequest: HGRootTab?
     /// 下胶囊「更多」在普通页：打开设置
-    var settings = false
+    @Published var settings = false
     func go(_ t: HGRootTab) { tabRequest = t }
     /// 当前底部页签（专辑架接回播放器前看一眼：已经切到别的页就不接）
-    var currentTab: HGRootTab = .discover
+    @Published var currentTab: HGRootTab = .discover
     var onShelfTab: Bool { currentTab == .discover && (tabRequest == nil || tabRequest == .discover) }
 
     /// 扫一扫（「我的」右上 / 长按 App 图标）：全屏扫码，扫完按内容分流
-    var scanning = false
+    @Published var scanning = false
     /// 连接遥控器页（带扫到的内容 = 登录码 / 遥控地址）
-    var remote: HGRemoteSheet?
+    @Published var remote: HGRemoteSheet?
     /// 扫到 Aerial 桌面的二维码：电视壁纸页
-    var wallpaper: HGRemoteSheet?
+    @Published var wallpaper: HGRemoteSheet?
     /// 扫到红果分享链接：打开这部剧
-    var detail: HGSeries?
-    var scanNote: String?
+    @Published var detail: HGSeries?
+    @Published var scanNote: String?
     func scan() { scanning = true }
     func openRemote(_ scanned: String? = nil) { remote = HGRemoteSheet(scanned: scanned) }
 
@@ -167,15 +167,21 @@ final class HGSceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 }
 
+// iOS 16 兼容：@Entry 是 iOS 18 的，改回手写 EnvironmentKey
+private struct HGSideRailKey: EnvironmentKey { static let defaultValue = false }
+private struct HGRailMorphKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
+private struct HGRailEnterAtKey: EnvironmentKey { static let defaultValue: Date? = nil }
+private struct HGFeedFrontKey: EnvironmentKey { static let defaultValue = false }
+
 extension EnvironmentValues {
     /// 横屏右侧胶囊在：导航栏上的链接圆键收起（已并进胶囊）
-    @Entry var hgSideRail = false
+    var hgSideRail: Bool { get { self[HGSideRailKey.self] } set { self[HGSideRailKey.self] = newValue } }
     /// 推荐页右侧栏进出动画：0 = 缩在首页标签栏胶囊的位置，1 = 在自己位置（完整播放页恒为 1）
-    @Entry var hgRailMorph: CGFloat = 1
+    var hgRailMorph: CGFloat { get { self[HGRailMorphKey.self] } set { self[HGRailMorphKey.self] = newValue } }
     /// 刚进推荐的时刻：这之后 1.5 秒内才出现的右侧栏（会话晚建好）自己播一遍长出来的动画
-    @Entry var hgRailEnterAt: Date? = nil
+    var hgRailEnterAt: Date? { get { self[HGRailEnterAtKey.self] } set { self[HGRailEnterAtKey.self] = newValue } }
     /// 推荐是不是当前选中的 tab（TabView 会把没选中的页也挂着，不能靠 onAppear 判断）
-    @Entry var hgFeedFront = false
+    var hgFeedFront: Bool { get { self[HGFeedFrontKey.self] } set { self[HGFeedFrontKey.self] = newValue } }
 }
 
 extension HGRootTab {
@@ -209,8 +215,9 @@ struct HGRootView: View {
     @State private var demoDetail: HGSeries?
     /// 冷启动在发现页（推荐要等 10 部备好才能进；初值是 .feed 的话推荐页会先挂出来偷偷开播、自己往下滑）
     @State private var tab: HGRootTab = .discover
-    @State private var router = HGRootRouter.shared
-    @State private var feed = HGFeedModel.shared
+    @StateObject private var router = HGRootRouter.shared
+    @StateObject private var feed = HGFeedModel.shared
+    @StateObject private var shelfTint = HGShelfTint.shared
     @State private var storageDemo = false
     /// 启动检查到的新版本（DouDuo 同款：关掉 / 去更新后这个版本不再自动弹）
     @State private var launchUpdate: HGUpdate?
@@ -230,20 +237,20 @@ struct HGRootView: View {
             let reserve = HGSideTabRail.reserve(trailingSafeArea: geo.safeAreaInsets.trailing)
             TabView(selection: $tab) {
                 ForEach(HGRootTab.allCases, id: \.self) { t in
-                    Tab(tabTitle(t), systemImage: tabIcon(t), value: t) {
-                        stack { page(t) }
+                    stack { page(t) }
+                            .tabItem { Label(tabTitle(t), systemImage: tabIcon(t)) }
+                            .tag(t)
                             .tint(HGTheme.accent)
                             // 推荐页横屏不显示主菜单胶囊（视频右侧是点赞那排 + 返回键）
                             .environment(\.hgSideRail, sideRail && t != .feed)
                             .environment(\.hgFeedFront, tab == .feed)
-                            .toolbarBackgroundVisibility(t == .feed ? .hidden : .automatic, for: .tabBar)
-                            .toolbarColorScheme(t == .feed || (t == .discover && homeStyle == HGHomeStyle.shelf.rawValue) ? .dark : nil, for: .tabBar)
+                            .hgToolbarBackgroundVisibility(t == .feed ? .hidden : .automatic, for: .tabBar)
+                            .hgToolbarColorScheme(t == .feed || (t == .discover && homeStyle == HGHomeStyle.shelf.rawValue) ? .dark : nil, for: .tabBar)
                             // 推荐页横竖屏都不显示主菜单；靠视频上的返回键回发现
                             // 系统标签栏全隐藏：换成右下 DouDuo 下胶囊（各页共用）
-                            .toolbarVisibility(.hidden, for: .tabBar)
+                            .hgToolbarVisibility(.hidden, for: .tabBar)
                             // 胶囊让出位置：用安全区（各页按可见宽度排版，列数自适应）
-                            .safeAreaPadding(.trailing, sideRail && t != .feed ? reserve : 0)
-                    }
+                            .hgSafeAreaPadding(.trailing, sideRail && t != .feed ? reserve : 0)
                 }
             }
             // 标签栏选中项用主文字色（夜晚白 / 白天黑，奈飞同款）；各页内容在上面单独恢复主题红
@@ -251,12 +258,12 @@ struct HGRootView: View {
             // 专辑首页：台面铺到整个窗口（Duo 右侧竖向标签栏底下也是同一块黑玻璃，不露白底）
             .background {
                 if tab == .discover && homeStyle == HGHomeStyle.shelf.rawValue {
-                    HGShelfBackdrop(tint: HGShelfTint.shared.color)
+                    HGShelfBackdrop(tint: shelfTint.color)
                 }
             }
             .background(HGTabBarProbe().allowsHitTesting(false))
             // 推荐页（含竖屏半折叠）整个 TabView 层也压住系统标签栏，不只靠单个 Tab 内容上的修饰
-            .toolbarVisibility(.hidden, for: .tabBar)
+            .hgToolbarVisibility(.hidden, for: .tabBar)
             // 系统会把上次选中的标签恢复回来（DouDuo 也踩过）：冷启动固定回发现页
             .task {
                 #if DEBUG
@@ -305,8 +312,8 @@ struct HGRootView: View {
             // 统一通知：新通知打开 App 弹一次（屏幕上有更新提示 / 播放器时先不弹）
             .modifier(ODNoticeHost(accent: HGTheme.accent))
             .fullScreenCover(item: $router.player) { HGPlayerScreen(request: $0) }
-            .onChange(of: tab) { _, t in router.currentTab = t; HGTrace.log("ui 切到 \(t.rawValue)") }
-            .onChange(of: router.tabRequest) { _, t in
+            .hgOnChange(of: tab) { _, t in router.currentTab = t; HGTrace.log("ui 切到 \(t.rawValue)") }
+            .hgOnChange(of: router.tabRequest) { _, t in
                 if let t { tab = t; router.tabRequest = nil }
             }
             // 扫一扫（全局）：扫完分流到 连接遥控器 / 剧详情

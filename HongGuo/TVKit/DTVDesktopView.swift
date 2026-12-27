@@ -2,22 +2,22 @@
 // 安装和设为默认桌面分两步；每个动作单独连一次电视，做完就断开。
 import SwiftUI
 
-@MainActor @Observable
-final class DTVDesktopModel {
+@MainActor
+final class DTVDesktopModel: ObservableObject {
     enum Phase: Equatable { case idle, approving, working(String, Double?), ready, failed(String) }
-    var phase: Phase = .idle
-    var tv: DTVDevice?
-    var title = ""
-    var status: DTVAerialStatus?
-    var latest: String?
+    @Published var phase: Phase = .idle
+    @Published var tv: DTVDevice?
+    @Published var title = ""
+    @Published var status: DTVAerialStatus?
+    @Published var latest: String?
     /// 上一个动作的结果
-    var note: String?
+    @Published var note: String?
 
     /// 已经在改电视上的东西，不能中途退出；连接、等授权、只看状态时随时能走
-    private(set) var locked = false
-    @ObservationIgnored private var session: DTVAdbSession?
+    @Published private(set) var locked = false
+    private var session: DTVAdbSession?
     /// 每次动作 / 取消加一，旧连接晚到的结果作废
-    @ObservationIgnored private var generation = 0
+    private var generation = 0
 
     var busy: Bool { switch phase { case .approving, .working: true; default: false } }
     var needsUpdate: Bool {
@@ -120,8 +120,8 @@ final class DTVDesktopModel {
 }
 
 struct DTVDesktopView: View {
-    @State private var model = DTVDesktopModel()
-    @State private var scanner = DTVScanner()
+    @StateObject private var model = DTVDesktopModel()
+    @StateObject private var scanner = DTVScanner()
     @State private var recent = DTVRecent.load()
     @State private var manual = ""
     @State private var manualError: String?

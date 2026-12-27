@@ -167,7 +167,7 @@ struct ODNoticeHost: ViewModifier {
                 ready = true
                 await check(force: true)
             }
-            .onChange(of: phase) { _, p in
+            .hgOnChange(of: phase) { _, p in
                 if ready, p == .active { Task { await check(force: false) } }
             }
             .sheet(item: $store.popup) { n in

@@ -166,7 +166,7 @@ struct HGDiscoverTabletop: View {
     @State private var detail: HGDetail?
     @State private var detailError: String?
     @State private var playing: HGPlayerRequest?
-    @State private var library = HGLibrary.shared
+    @StateObject private var library = HGLibrary.shared
 
     private var focus: HGSeries? { items.first { $0.id == focused } ?? items.first }
 

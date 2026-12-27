@@ -357,7 +357,7 @@ struct HGNavCapsule: View {
                             removal: .scale(scale: 0.3, anchor: onLeft ? .bottomLeading : .bottomTrailing).combined(with: .opacity)))
                 }
             }
-            .sensoryFeedback(trigger: moreOpen) { _, open in open ? .impact(weight: .medium, intensity: 0.8) : .impact(weight: .light, intensity: 0.5) }
+            .hgSensoryFeedback(trigger: moreOpen) { _, open in open ? .impact(weight: .medium, intensity: 0.8) : .impact(weight: .light, intensity: 0.5) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("hg.navCapsule")
     }
@@ -393,7 +393,7 @@ struct HGNavCapsule: View {
         .overlay(alignment: onLeft ? .topLeading : .topTrailing) { lens(list) }
         .scaleEffect(touch == nil ? 1 : 1.1, anchor: onLeft ? .bottomLeading : .bottomTrailing)
         .animation(.spring(response: 0.28, dampingFraction: 0.72), value: touch)
-        .sensoryFeedback(.selection, trigger: touch?.current)
+        .hgSensoryFeedback(.selection, trigger: touch?.current)
     }
 
     private func index(_ y: CGFloat, _ n: Int) -> Int {
@@ -500,7 +500,7 @@ struct HGNavCapsule: View {
                         }
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .hgScrollBounceBehavior(.basedOnSize)
             }
         }
         .padding(14)
@@ -536,7 +536,7 @@ struct HGNavCapsule: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: item.isOn)
+        .hgSensoryFeedback(.selection, trigger: item.isOn)
         .accessibilityLabel(item.title)
         .accessibilityValue(item.isOn.map { $0 ? "开" : "关" } ?? "")
         .accessibilityIdentifier(item.id)

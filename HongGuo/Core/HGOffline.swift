@@ -1,11 +1,11 @@
 import Foundation
-import Observation
+import Combine
 
 /// 离线下载：坐飞机没网也能看。
 /// 解密好的整集 MP4 存在 Application Support/Downloads/<剧>/<集>.mp4（不进 iCloud 备份、不进相册、不能导出），
 /// 封面一起存一份。一次只下一集，失败自动重试 2 次；播放时 HGMediaCache 先查这里，有就直接放本地文件。
-@MainActor @Observable
-final class HGOffline {
+@MainActor
+final class HGOffline: ObservableObject {
     static let shared = HGOffline()
     /// 离线播放模式：首页换成「离线影片」专辑架（「我的 → 离线」切换）
     static let modeKey = "hg.offline.mode"
@@ -41,7 +41,7 @@ final class HGOffline {
         }
     }
 
-    private(set) var all: [Series] = []
+    @Published private(set) var all: [Series] = []
     private var worker: Task<Void, Never>?
     private let root: URL
     private let index: URL

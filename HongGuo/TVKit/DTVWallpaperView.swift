@@ -3,21 +3,21 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 
-@MainActor @Observable
-final class DTVWallpaperModel {
+@MainActor
+final class DTVWallpaperModel: ObservableObject {
     /// 从某台电视的页面进来时，只认这台；没连过就让用户扫它的码，不能拿别的电视顶上
     let target: String?
-    var link: DTVAerialLink?
-    var links = DTVAerialLink.all()
-    var state: DTVAerialState?
-    var error: String?
-    var note: String?
+    @Published var link: DTVAerialLink?
+    @Published var links = DTVAerialLink.all()
+    @Published var state: DTVAerialState?
+    @Published var error: String?
+    @Published var note: String?
     /// 正在传：文字 + 进度
-    var sending: (text: String, progress: Double)?
-    var loading = false
+    @Published var sending: (text: String, progress: Double)?
+    @Published var loading = false
     /// 口令有没有交给电视上的抖多
-    var handoff: String?
-    var handing = false
+    @Published var handoff: String?
+    @Published var handing = false
 
     init(host: String? = nil) {
         target = host
@@ -183,7 +183,7 @@ final class DTVWallpaperModel {
 struct DTVWallpaperView: View {
     /// 从「扫一扫」进来时带着扫到的地址
     var initialLink: String? = nil
-    @State private var model: DTVWallpaperModel
+    @StateObject private var model: DTVWallpaperModel
     @State private var scanning = false
     @State private var manual = ""
     @State private var typing = false
@@ -196,7 +196,7 @@ struct DTVWallpaperView: View {
     /// host：从某台电视的页面进来，只看这一台
     init(initialLink: String? = nil, host: String? = nil) {
         self.initialLink = initialLink
-        _model = State(initialValue: DTVWallpaperModel(host: host))
+        _model = StateObject(wrappedValue: DTVWallpaperModel(host: host))
     }
 
     var body: some View {
@@ -213,7 +213,7 @@ struct DTVWallpaperView: View {
             started = true
             if let t = initialLink { await model.connect(t) } else { await model.refresh() }
         }
-        .onChange(of: picks) { _, p in
+        .hgOnChange(of: picks) { _, p in
             guard !p.isEmpty else { return }
             picks = []
             Task { await model.send(p, use: useNow) }

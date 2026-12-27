@@ -72,10 +72,10 @@ struct DTVWorkHost: ViewModifier {
 // MARK: - 正在播
 
 /// 电视 → 手机：读电视进度、暂停电视，手机从同一集同一秒接着放
-@MainActor @Observable final class DTVActions {
-    var pulling = false
-    var note: String?
-    var playing: HGPlayerRequest?
+@MainActor final class DTVActions: ObservableObject {
+    @Published var pulling = false
+    @Published var note: String?
+    @Published var playing: HGPlayerRequest?
 
     func pull(_ s: DTVStatus, from client: DTVClient) async {
         pulling = true; defer { pulling = false }
@@ -97,7 +97,7 @@ struct DTVWorkHost: ViewModifier {
 }
 
 struct DTVActionsHost: ViewModifier {
-    @Bindable var actions: DTVActions
+    @ObservedObject var actions: DTVActions
     func body(content: Content) -> some View {
         content
             .hgPresentsPlayer($actions.playing)
@@ -108,7 +108,7 @@ struct DTVActionsHost: ViewModifier {
 struct DTVNowCard: View {
     let status: DTVStatus
     let client: DTVClient
-    let actions: DTVActions
+    @ObservedObject var actions: DTVActions
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -172,7 +172,7 @@ struct DTVScanHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: text, initial: true) { _, t in
+            .hgOnChange(of: text, initial: true) { _, t in
                 guard let t else { return }
                 text = nil
                 Task {

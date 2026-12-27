@@ -23,17 +23,17 @@ struct HGHomeRow: Identifiable, Hashable {
 }
 
 /// 各行数据（按 分区|榜 缓存；滑回来不重拉）
-@MainActor @Observable final class HGHomeModel {
+@MainActor final class HGHomeModel: ObservableObject {
     static let shared = HGHomeModel()
-    var zones: [HGRankZone] = []
-    var rows: [String: [HGSeries]] = [:]
-    var failed: Set<String> = []
+    @Published var zones: [HGRankZone] = []
+    @Published var rows: [String: [HGSeries]] = [:]
+    @Published var failed: Set<String> = []
     /// 西饭 / 河马的题材（browse 带回来），它们没有红果的榜单目录，首页按题材一行一行排
-    var sourceGenres: [String: [HGGenre]] = [:]
-    @ObservationIgnored private var inflight: Set<String> = []
+    @Published var sourceGenres: [String: [HGGenre]] = [:]
+    private var inflight: Set<String> = []
     /// 翻页游标（专辑首页滑到架尾续加载用）：红果 next = 偏移量，西饭 / 河马 next = 页码
-    @ObservationIgnored private var cursors: [String: (next: Int, session: String, hasMore: Bool)] = [:]
-    @ObservationIgnored private var moreInflight: Set<String> = []
+    private var cursors: [String: (next: Int, session: String, hasMore: Bool)] = [:]
+    private var moreInflight: Set<String> = []
 
     func hasMore(_ zone: String, _ board: String) -> Bool { cursors["\(zone)|\(board)"]?.hasMore ?? true }
 
@@ -134,8 +134,8 @@ struct HGHomeView: View {
     }
     struct FindRoute: Hashable { let title: String; let preset: [String: String] }
 
-    @State private var model = HGHomeModel.shared
-    @State private var library = HGLibrary.shared
+    @StateObject private var model = HGHomeModel.shared
+    @StateObject private var library = HGLibrary.shared
     @AppStorage("hg.home.zone") private var zone = ""
     @State private var themes: [String: [HGFindOption]] = [:]
     @State private var heroTint: Color = HGTheme.background
@@ -193,15 +193,14 @@ struct HGHomeView: View {
                 // 内容从顶栏（展开态）下面开始；顶栏收起时内容不跟着跳
                 .padding(.top, headerH + 4)
                 .padding(.bottom, 32)
-            }
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
-                scrollMoved(y)
+                // iOS 16 兼容：onScrollGeometryChange 是 iOS 18 的，改 KVO 探针
+                .background(HGScrollOffsetProbe { y in scrollMoved(y) }.frame(width: 0, height: 0))
             }
             .refreshable { await refresh() }
             // 顶栏浮在内容上面（不占位）：药丸收起只是顶栏自己动
             header(top: top)
                 .onAppear { pillCount = Self.fittingPills(width: w - 32) }
-                .onChange(of: w) { _, nw in withAnimation(.snappy) { pillCount = Self.fittingPills(width: nw - 32) } }
+                .hgOnChange(of: w) { _, nw in withAnimation(.hgSnappy) { pillCount = Self.fittingPills(width: nw - 32) } }
           }
           // Duo：右上角 / 右侧是信号时间，左上是空的 → 整页不让顶部安全区，顶栏位置自己按 topInset 算
           .ignoresSafeArea(.container, edges: .top)
@@ -217,7 +216,7 @@ struct HGHomeView: View {
             }
         }
         // 标题自己画（logo + 首页）；搜索在标签栏胶囊里，导航栏整条不要
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .hgToolbarVisibility(.hidden, for: .navigationBar)
         // 工具键（搜索 / 链接）用主文字色，同奈飞投屏 / 下载 / 通知那组；页面里的红色角标是写死的主题色，不受影响
         .tint(HGTheme.textPrimary)
         .navigationTitle("首页")
@@ -243,14 +242,14 @@ struct HGHomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     // 选了分区不再把别的藏起来，只把选中的那个字变主题色；最前面加「全部」
-                    chip("全部", on: zone.isEmpty) { withAnimation(.snappy) { zone = "" } }
+                    chip("全部", on: zone.isEmpty) { withAnimation(.hgSnappy) { zone = "" } }
                     ForEach(Self.zoneChips.prefix(pillCount), id: \.id) { c in
-                        chip(c.name, on: zone == c.id) { withAnimation(.snappy) { zone = c.id } }
+                        chip(c.name, on: zone == c.id) { withAnimation(.hgSnappy) { zone = c.id } }
                     }
                     categoryMenu
                 }
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .hgScrollBounceBehavior(.basedOnSize, axes: .horizontal)
             // 往下滑：整行往上弹进标题行后面、淡出，高度收成 0（顶栏底色跟着变矮）
             .frame(height: chipsHidden ? 0 : 36, alignment: .top)
             .offset(y: chipsHidden ? -24 : 0)
@@ -262,7 +261,7 @@ struct HGHomeView: View {
         .padding(.top, top)
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+        .hgOnGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
             // 只记药丸展开时的高度：内容顶边按它留，收起时内容不跳
             if !chipsHidden { headerH = h }
         }
@@ -311,7 +310,7 @@ struct HGHomeView: View {
                 Section("更多分区") {
                     ForEach(hidden, id: \.id) { c in
                         let info = Self.zoneInfo(c.id)
-                        Button { withAnimation(.snappy) { zone = c.id } } label: {
+                        Button { withAnimation(.hgSnappy) { zone = c.id } } label: {
                             Image(systemName: zone == c.id ? "checkmark" : info.icon)
                             Text(c.name)
                             Text(info.note)
@@ -578,7 +577,7 @@ struct HGHomeShelf<Content: View>: View {
 struct HGHomeRowView: View {
     let row: HGHomeRow
     let posterW: CGFloat
-    let model: HGHomeModel
+    @ObservedObject var model: HGHomeModel
 
     var body: some View {
         let items = model.rows[row.id]
@@ -768,7 +767,7 @@ struct HGHeroCard: View {
     let width: CGFloat
     let play: () -> Void
     let open: () -> Void
-    @State private var library = HGLibrary.shared
+    @StateObject private var library = HGLibrary.shared
 
     var body: some View {
         let fav = library.isFavorite(series.id)
@@ -827,7 +826,7 @@ struct HGWideHeroCard: View {
     let width: CGFloat
     let play: () -> Void
     let open: () -> Void
-    @State private var library = HGLibrary.shared
+    @StateObject private var library = HGLibrary.shared
 
     /// 高度：宽 ÷ 2.1，夹在 300～460（内屏横屏一屏能露出下面一行）
     static func height(_ w: CGFloat) -> CGFloat { min(460, max(300, w / 2.1)) }
@@ -968,7 +967,7 @@ struct HGSourceGenreScreen: View {
         .background(HGTheme.background)
         .navigationTitle("\(route.source.title) · \(route.genre.label)")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.visible, for: .navigationBar)
+        .hgToolbarVisibility(.visible, for: .navigationBar)
         .task { if items.isEmpty { await load() } }
     }
 

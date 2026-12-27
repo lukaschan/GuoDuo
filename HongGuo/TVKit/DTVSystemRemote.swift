@@ -2,8 +2,8 @@
 // 一条连接一直开着连续发键；退出遥控页 / App 进后台就断开。
 import Foundation
 
-@MainActor @Observable
-final class DTVSystemRemote {
+@MainActor
+final class DTVSystemRemote: ObservableObject {
     enum Phase: Equatable { case off, connecting, approving, ready, failed(String) }
     enum Key: String {
         case up, down, left, right, ok, back, home, menu, mute, power
@@ -35,18 +35,18 @@ final class DTVSystemRemote {
         }
     }
 
-    private(set) var phase: Phase = .off
-    private(set) var title = ""
+    @Published private(set) var phase: Phase = .off
+    @Published private(set) var title = ""
     /// 按键发出去了但没达到效果（比如电视上没装电视端）
-    private(set) var notice: String?
+    @Published private(set) var notice: String?
     var ready: Bool { phase == .ready }
 
     let device: DTVDevice
-    @ObservationIgnored private var session: DTVAdbSession?
-    @ObservationIgnored private var queue: [Key] = []
-    @ObservationIgnored private var pumping = false
+    private var session: DTVAdbSession?
+    private var queue: [Key] = []
+    private var pumping = false
     /// 每次连接 / 断开加一，旧连接晚到的结果直接作废
-    @ObservationIgnored private var generation = 0
+    private var generation = 0
 
     init(device: DTVDevice) { self.device = device }
 

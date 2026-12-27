@@ -156,22 +156,22 @@ enum DTVAerialHandoff {
     }
 }
 
-@MainActor @Observable
-final class DTVFinder: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+@MainActor
+final class DTVFinder: NSObject, NetServiceBrowserDelegate, NetServiceDelegate , ObservableObject {
     enum Phase: Equatable { case loading, ready(DTVStatus), locked, failed(String) }
     private static let key = DTVApp.devicesKey
 
-    private(set) var devices: [DTVPaired] = []
-    private(set) var phases: [String: Phase] = [:]
+    @Published private(set) var devices: [DTVPaired] = []
+    @Published private(set) var phases: [String: Phase] = [:]
     /// 现在连得上的电视（要输密码的也算）；连不上的只记着，不显示，恢复后自动出来
-    private(set) var online: Set<String> = []
+    @Published private(set) var online: Set<String> = []
     var reachable: [DTVPaired] { devices.filter { online.contains($0.id) } }
     /// 连续没连上的次数：偶尔丢一次不算离线，免得列表闪
-    @ObservationIgnored private var misses: [String: Int] = [:]
+    private var misses: [String: Int] = [:]
     /// 系统不让搜本地网络
-    private(set) var denied = false
-    @ObservationIgnored private var browser: NetServiceBrowser?
-    @ObservationIgnored private var resolving: [NetService] = []
+    @Published private(set) var denied = false
+    private var browser: NetServiceBrowser?
+    private var resolving: [NetService] = []
 
     override init() {
         super.init()
@@ -333,10 +333,10 @@ final class DTVFinder: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
 }
 
 /// 连过网络调试、现在调试口还通的电视：电视端没开也能遥控
-@MainActor @Observable
-final class DTVSystemFinder {
-    private(set) var online: [DTVDevice] = []
-    @ObservationIgnored private var misses: [String: Int] = [:]
+@MainActor
+final class DTVSystemFinder: ObservableObject {
+    @Published private(set) var online: [DTVDevice] = []
+    private var misses: [String: Int] = [:]
 
     func refresh() async {
         let known = DTVRecent.load()
@@ -364,10 +364,10 @@ struct DTVRemoteScreen: View {
     @State private var scanned: String?
     @State private var usedInitial = false
     @Environment(\.scenePhase) private var scenePhase
-    @State private var finder = DTVFinder()
-    @State private var system = DTVSystemFinder()
+    @StateObject private var finder = DTVFinder()
+    @StateObject private var system = DTVSystemFinder()
     @State private var searchedLong = false
-    @State private var actions = DTVActions()
+    @StateObject private var actions = DTVActions()
     @State private var remote: DTVRemoteTarget?
     @State private var locked: DTVPaired?
     @State private var password = ""

@@ -9,9 +9,9 @@ struct DTVRemoteTarget: Hashable {
 
 struct DTVRemotePad: View {
     let target: DTVRemoteTarget
-    let finder: DTVFinder
-    @State private var system: DTVSystemRemote
-    @State private var actions = DTVActions()
+    @ObservedObject var finder: DTVFinder
+    @StateObject private var system: DTVSystemRemote
+    @StateObject private var actions = DTVActions()
     /// 进后台前整机遥控连着，回来要接上
     @State private var resume = false
     @State private var note: String?
@@ -23,7 +23,7 @@ struct DTVRemotePad: View {
         self.target = target
         self.finder = finder
         let host = target.device?.host ?? target.tv?.host ?? ""
-        _system = State(initialValue: DTVSystemRemote(device: target.device ?? DTVSystemRemote.known(host: host)
+        _system = StateObject(wrappedValue: DTVSystemRemote(device: target.device ?? DTVSystemRemote.known(host: host)
             ?? DTVDevice(name: target.tv?.name ?? "电视", host: host)))
     }
 
@@ -80,7 +80,7 @@ struct DTVRemotePad: View {
             if target.device != nil || DTVSystemRemote.known(host: system.device.host) != nil { system.connect() }
         }
         .onDisappear { system.disconnect(); finder.stop() }
-        .onChange(of: scenePhase) { _, now in
+        .hgOnChange(of: scenePhase) { _, now in
             // 后台里连接会被系统掐断：主动断开，回来再连
             if now == .background { resume = system.ready; system.disconnect() }
             else if now == .active, resume { resume = false; system.connect() }
@@ -249,8 +249,8 @@ struct DTVRemotePad: View {
 
 /// 不靠电视端，直接选一台开了 ADB 调试的安卓电视来遥控
 struct DTVPickScreen: View {
-    @State private var scanner = DTVScanner()
-    @State private var finder = DTVFinder()
+    @StateObject private var scanner = DTVScanner()
+    @StateObject private var finder = DTVFinder()
     @State private var recent = DTVRecent.load()
     @State private var address = ""
     @State private var addressError: String?

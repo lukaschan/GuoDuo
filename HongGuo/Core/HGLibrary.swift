@@ -1,15 +1,15 @@
 import Foundation
-import Observation
+import Combine
 
 import CryptoKit
 
 /// 观看记录（断点）/ 收藏 / 点赞，按账号分开存（照绿果TV：每个账号一份本地库，退出就看不到这个账号的）。
 /// 未登录 = 「游客」一份；登录哪个红果账号就切到哪个账号那份。存 Application Support 下的 JSON。
-@MainActor @Observable
-final class HGLibrary {
+@MainActor
+final class HGLibrary: ObservableObject {
     static let shared = HGLibrary()
     /// 当前是哪份库：nil = 未登录
-    private(set) var accountID: String?
+    @Published private(set) var accountID: String?
 
     struct Progress: Codable, Hashable {
         var series: HGSeries
@@ -18,16 +18,16 @@ final class HGLibrary {
         var updatedAt: Date
     }
 
-    private(set) var history: [Progress] = []
-    private(set) var favorites: [HGSeries] = []
-    private(set) var liked: Set<String> = []
+    @Published private(set) var history: [Progress] = []
+    @Published private(set) var favorites: [HGSeries] = []
+    @Published private(set) var liked: Set<String> = []
     /// 每部剧看完过的集（下标）：选集里变色用
-    private(set) var watched: [String: Set<Int>] = [:]
+    @Published private(set) var watched: [String: Set<Int>] = [:]
     /// 在本机删掉的云端观看记录：剧 id → 删除时间（毫秒）。云端每次都会重新拉回来，靠它把删过的挡掉；删除之后又看了才会重新出现
-    private(set) var hiddenCloud: [String: Double] = [:]
+    @Published private(set) var hiddenCloud: [String: Double] = [:]
     /// 倍速档位：播放页、操作台、设置共用；在哪选都一直记住
     static let rates: [Float] = [0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
-    var rate: Float = 1.0 { didSet { UserDefaults.standard.set(rate, forKey: "hg.rate") } }
+    @Published var rate: Float = 1.0 { didSet { UserDefaults.standard.set(rate, forKey: "hg.rate") } }
 
     private let dir: URL
     private var file: URL
@@ -163,7 +163,7 @@ final class HGLibrary {
         Task.detached { await HGAPI.syncLike(sid, vid: vid, like: like) }
     }
     /// 点过赞的剧（新→旧）
-    private(set) var likedSeries: [HGSeries] = []
+    @Published private(set) var likedSeries: [HGSeries] = []
     private func saveLikedSeries() {
         if likedSeries.count > 300 { likedSeries.removeLast(likedSeries.count - 300) }
         if let d = try? JSONEncoder().encode(likedSeries) { UserDefaults.standard.set(d, forKey: "hg.likedSeries.\(space)") }

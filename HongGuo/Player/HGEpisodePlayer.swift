@@ -1,7 +1,7 @@
 import SwiftUI
 import AVKit
 import MediaPlayer
-import Observation
+import Combine
 
 struct HGPlayerRequest: Identifiable {
     let id = UUID()
@@ -151,14 +151,14 @@ enum HGNowPlaying {
     }
 }
 
-@MainActor @Observable
-final class HGPlaybackSession {
+@MainActor
+final class HGPlaybackSession: ObservableObject {
     let series: HGSeries
     let episodes: [HGEpisode]
-    private(set) var index: Int
+    @Published private(set) var index: Int
     /// 当前集的播放器。DouDuo 同款：下一集提前开好自己的播放器（standby）挂在它那一页上，
     /// 滑过去只是把它「转正」，画面层和环境光都不拆不装；滑走的那集留着当 previous，往回滑那页还是它的画面
-    private(set) var player = AVPlayer()
+    @Published private(set) var player = AVPlayer()
     struct Slot {
         let vid: String
         let player: AVPlayer
@@ -168,13 +168,13 @@ final class HGPlaybackSession {
         let loader: HGStreamLoader?
     }
     /// 下一集（index + 1）预备好的播放器：已装好片源、停在第 0 秒
-    private(set) var standby: Slot?
+    @Published private(set) var standby: Slot?
     /// 上一集（index - 1）的播放器：停在离开时的画面
-    private(set) var prevSlot: Slot?
+    @Published private(set) var prevSlot: Slot?
     /// 回收下来的空播放器，下次备下一集时复用
     private var spare: AVPlayer?
     /// 画面层已经出了第一帧的播放器
-    private var readyPlayers = Set<ObjectIdentifier>()
+    @Published private var readyPlayers = Set<ObjectIdentifier>()
 
     /// 这一页挂哪个播放器：当前集 / 预备好的下一集 / 刚滑走的上一集；其余页没有
     func slot(for i: Int) -> (player: AVPlayer, output: AVPlayerItemVideoOutput?)? {
@@ -189,30 +189,30 @@ final class HGPlaybackSession {
         return readyPlayers.contains(ObjectIdentifier(s.player))
     }
 
-    var status: String?
-    var failed: String?
-    var isPlaying = false
+    @Published var status: String?
+    @Published var failed: String?
+    @Published var isPlaying = false
     /// 用户自己点了暂停（切集途中播放器短暂停着不算）：暂停键 / 极简模式的标题只看这个，滑动时不会闪出来
-    private(set) var userPaused = false
-    var position: Double = 0
-    var duration: Double = 0
-    var videoAspect: Double = 9.0 / 16.0
+    @Published private(set) var userPaused = false
+    @Published var position: Double = 0
+    @Published var duration: Double = 0
+    @Published var videoAspect: Double = 9.0 / 16.0
     /// 当前这集实际放的清晰度（短边像素，0 = 不知道）和这集有哪些档
-    private(set) var playingTier = 0
-    private(set) var availableTiers: [Int] = []
-    var danmaku: [DYDanmaku] = []
-    var danmakuNotice: String?
-    var clock = DYDanmakuClock()
-    var lockedBoost = false
+    @Published private(set) var playingTier = 0
+    @Published private(set) var availableTiers: [Int] = []
+    @Published var danmaku: [DYDanmaku] = []
+    @Published var danmakuNotice: String?
+    @Published var clock = DYDanmakuClock()
+    @Published var lockedBoost = false
     /// 官方统计（App 详情接口）：本剧追剧数 / 播放量，每集评论数 / 点赞数
-    var stats: HGSeriesStats?
-    var seekPreviewImage: UIImage?
+    @Published var stats: HGSeriesStats?
+    @Published var seekPreviewImage: UIImage?
     private var imageGenerator: AVAssetImageGenerator?
     private var lastPreviewAt = Date.distantPast
-    var boosting = false
+    @Published var boosting = false
     let pip = DYPictureInPicture()
     /// 环境光取帧输出：建 item 时（起播前）就挂上。起播后再给 item 加 VideoOutput 会让播放管线重建（画面顿一下、往前跳）
-    private(set) var videoOutput: AVPlayerItemVideoOutput?
+    @Published private(set) var videoOutput: AVPlayerItemVideoOutput?
 
     private var startAt: Double
     private var loadTask: Task<Void, Never>?
@@ -228,13 +228,13 @@ final class HGPlaybackSession {
 
     /// 推荐流：每部只放第 1 集；放完交给推荐流翻下一部，不记观看历史、不预载本剧第 2 集
     let feedMode: Bool
-    var onFeedEnd: (() -> Void)?
+    @Published var onFeedEnd: (() -> Void)?
     /// 整季最后一集放完（非推荐流）：播放页用它去接下一季
-    var onSeriesEnd: (() -> Void)?
+    @Published var onSeriesEnd: (() -> Void)?
     /// 推荐页被切走 / 推了详情：加载完成也先别出声
-    private(set) var suspended = false
+    @Published private(set) var suspended = false
     /// 首帧已解好（预热完成或已开播）
-    private(set) var frameReady = false
+    @Published private(set) var frameReady = false
     /// 画面层已经出了本集第一帧（AVPlayerLayer.isReadyForDisplay）：之前一直盖着首帧海报，不黑屏
     var displayReady: Bool { readyPlayers.contains(ObjectIdentifier(player)) }
     func setDisplayReady(_ r: Bool, for p: AVPlayer) {
@@ -247,9 +247,9 @@ final class HGPlaybackSession {
         else if readyPlayers.contains(id) { readyPlayers.remove(id) }
     }
     /// 后面几集的首帧（vid → 图）：滑动途中相邻页直接显示真画面，转正后第一帧解出来之前也先盖着它
-    private(set) var posters: [String: UIImage] = [:]
+    @Published private(set) var posters: [String: UIImage] = [:]
     /// 首帧海报做的环境光（和实时环境光同一套处理）：滑过来那一页先用它，衔接不黑边、不跳色
-    var ambientSeeds: [String: UIImage] = [:]
+    @Published var ambientSeeds: [String: UIImage] = [:]
     private var aheadTask: Task<Void, Never>?
     /// 往后预下几集：只备 1 集时连滑两下就得等下载
     private static let aheadCount = 2
@@ -366,7 +366,7 @@ final class HGPlaybackSession {
     private var started = false
     /// 播放器是从专辑架接过来的：关掉播放页时把当前这台还给专辑架接着放
     private var returnsToShelf = false
-    private(set) var stopped = false
+    @Published private(set) var stopped = false
     private var pendingStop: Task<Void, Never>?
     private var playingBeforeHide = false
 

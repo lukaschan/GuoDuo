@@ -27,10 +27,10 @@ func dtvParseAddress(_ raw: String) -> DTVDevice? {
     return DTVDevice(name: "电视 \(parts[0])", host: oct.map { String(Int($0)!) }.joined(separator: "."), port: port)
 }
 
-@Observable
-final class DTVScanner: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
-    var devices: [DTVDevice] = []
-    var scanning = false
+
+final class DTVScanner: NSObject, NetServiceBrowserDelegate, NetServiceDelegate , ObservableObject {
+    @Published var devices: [DTVDevice] = []
+    @Published var scanning = false
     private var browser: NetServiceBrowser?
     private var resolving: [NetService] = []
 
@@ -238,10 +238,10 @@ struct DTVPackage: Codable, Identifiable, Hashable {
 // MARK: - 应用清单
 
 /// 官网后台管的清单。读不到就用上次的，从没读到过就用内置的
-@MainActor @Observable
-final class DTVCatalog {
-    private(set) var items: [DTVPackage] = []
-    private(set) var loading = false
+@MainActor
+final class DTVCatalog: ObservableObject {
+    @Published private(set) var items: [DTVPackage] = []
+    @Published private(set) var loading = false
     private static let key = DTVApp.key("tv.catalog.v1")
 
     private struct Reply: Codable { var ok: Bool; var items: [DTVPackage] }
@@ -271,17 +271,17 @@ final class DTVCatalog {
 
 // MARK: - 安装流程
 
-@MainActor @Observable
-final class DTVInstaller {
+@MainActor
+final class DTVInstaller: ObservableObject {
     enum Phase: Equatable {
         case idle, connecting, approving, downloading(Double), installing(Double), done, failed(String)
     }
-    var phase: Phase = .idle
-    var tvTitle = ""
-    var installedBefore: String?     // 电视上原来的版本，nil = 没装
-    var newVersion = ""
-    var launched: Bool?
-    private(set) var app: DTVPackage = DTVApp.package
+    @Published var phase: Phase = .idle
+    @Published var tvTitle = ""
+    @Published var installedBefore: String?     // 电视上原来的版本，nil = 没装
+    @Published var newVersion = ""
+    @Published var launched: Bool?
+    @Published private(set) var app: DTVPackage = DTVApp.package
     private var session: DTVAdbSession?
     private var task: Task<Void, Never>?
 

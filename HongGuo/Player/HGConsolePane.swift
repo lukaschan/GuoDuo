@@ -13,7 +13,7 @@ import AVKit
 ///   清晰度 / 倍速 / 弹幕点开在两行上方展开选项，不弹单独的框。
 /// 沉浸式：播放时按钮全藏、只剩触控板；暂停时按钮回来。
 struct HGConsolePane: View {
-    let session: HGPlaybackSession
+    @ObservedObject var session: HGPlaybackSession
     @Binding var deskLight: Bool
     /// 视频左上角的剧名：暂停时显示
     @Binding var titleShown: Bool
@@ -40,7 +40,7 @@ struct HGConsolePane: View {
     var onNext: () -> Void = {}
     var onPrevious: () -> Void = {}
 
-    @State private var library = HGLibrary.shared
+    @StateObject private var library = HGLibrary.shared
     @State private var seeking = false
     @State private var anchor: Double = 0
     @State private var target: Double = 0
@@ -134,17 +134,17 @@ struct HGConsolePane: View {
             .animation(.easeOut(duration: 0.15), value: seeking)
             .animation(.easeOut(duration: 0.2), value: immersive)
             .onAppear { padSize = g.size }
-            .onChange(of: g.size) { _, s in padSize = s }
+            .hgOnChange(of: g.size) { _, s in padSize = s }
         }
         .onAppear {
             volume = AVAudioSession.sharedInstance().outputVolume
             brightness = HGScreenBrightness.value
             showHintOnce()
         }
-        .onChange(of: showButtons) { _, on in if !on { sub = nil } }
-        .onChange(of: locked) { _, on in HGOrientation.setFrozen(on) }
+        .hgOnChange(of: showButtons) { _, on in if !on { sub = nil } }
+        .hgOnChange(of: locked) { _, on in HGOrientation.setFrozen(on) }
         .onDisappear { if locked { locked = false }; HGOrientation.setFrozen(false) }
-        .onChange(of: session.userPaused, initial: true) { _, p in titleShown = p }
+        .hgOnChange(of: session.userPaused, initial: true) { _, p in titleShown = p }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("hg.console")
         .accessibilityValue(locked ? "locked" : seeking ? "seeking" : showButtons ? "buttons" : "immersive")
@@ -364,7 +364,7 @@ struct HGConsolePane: View {
                     tile("xmark", "退出", id: "hg.player.close") { onBack() }
                 }
             }
-            .scrollClipDisabled()
+            .hgScrollClipDisabled()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("hg.console.morePanel")
@@ -390,7 +390,7 @@ struct HGConsolePane: View {
         .frame(height: 52)
     }
 
-    private var sleepTimer: HGSleepTimer { .shared }
+    @StateObject private var sleepTimer = HGSleepTimer.shared
 
     private func toggleSub(_ s: Sub) { sub = sub == s ? nil : s }
 

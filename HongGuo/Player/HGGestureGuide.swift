@@ -92,7 +92,7 @@ struct HGGestureGuideCard: View {
                     .padding(.vertical, 16)
                     .frame(maxWidth: .infinity, minHeight: geo.size.height)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .hgScrollBounceBehavior(.basedOnSize)
             }
             .environment(\.colorScheme, .dark)
             .accessibilityElement(children: .contain)

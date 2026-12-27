@@ -80,7 +80,7 @@ enum HGRingTint {
 
 /// 套在挖孔外面的进度圈：离挖孔 3pt，细线，从顶端正中顺时针走，颜色在设置里选
 struct HGCameraRing: View {
-    let session: HGPlaybackSession
+    @ObservedObject var session: HGPlaybackSession
     /// true = 套内屏的时间信号；false = 套灵动岛 / 外屏前摄
     var status = false
     static let gap: CGFloat = 3
@@ -107,7 +107,7 @@ struct HGCameraRing: View {
 
 /// 只有这一小块读播放进度，每 0.25 秒只重画这一圈
 private struct HGCameraRingStroke: View {
-    let session: HGPlaybackSession
+    @ObservedObject var session: HGPlaybackSession
     let circle: Bool
     let lineWidth: CGFloat
     var body: some View {

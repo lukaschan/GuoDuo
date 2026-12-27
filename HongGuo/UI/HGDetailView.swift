@@ -38,8 +38,8 @@ private struct HGDetailBody: View {
     @State private var detail: HGDetail?
     @State private var error: String?
     @State private var playing: HGPlayerRequest?
-    @State private var library = HGLibrary.shared
-    @State private var offline = HGOffline.shared
+    @StateObject private var library = HGLibrary.shared
+    @StateObject private var offline = HGOffline.shared
     @State private var showDownload = false
     @State private var info: HGSeriesInfo?
     @State private var seasons: [HGSeason] = []
@@ -77,7 +77,7 @@ private struct HGDetailBody: View {
         .overlay { if onPlay != nil || fromFeed { HGTwoFingerSwipeCatcher { dismiss() }.allowsHitTesting(false) } }
         .navigationBarTitleDisplayMode(.inline)
         // 发现页把导航栏藏了（官方剧场排版），详情要显示回来，不然没有返回键
-        .toolbarVisibility(.visible, for: .navigationBar)
+        .hgToolbarVisibility(.visible, for: .navigationBar)
         .task { HGTrace.log("ui 打开详情 \(series.series_title)"); if detail == nil { await load() } }
         .task { if !seasonSeed.isEmpty { seasons = seasonSeed }; await loadExtras() }
 
@@ -455,7 +455,7 @@ struct HGReviewsScreen: View {
             if loading { ProgressView().frame(maxWidth: .infinity).listRowBackground(HGTheme.background) }
         }
         .listStyle(.plain).scrollContentBackground(.hidden).background(HGTheme.background)
-        .toolbarVisibility(.visible, for: .navigationBar)
+        .hgToolbarVisibility(.visible, for: .navigationBar)
         .accessibilityIdentifier("hg.reviews.list")
         .navigationTitle(total > 0 ? "剧评 \(total)" : "剧评").navigationBarTitleDisplayMode(.inline)
         .task { if items.isEmpty { await load() } }

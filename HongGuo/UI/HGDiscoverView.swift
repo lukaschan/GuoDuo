@@ -87,8 +87,8 @@ struct HGDiscoverView: View {
             await reload()
         }
         .task(id: channel) { await loadChipsAndTop() }
-        .onChange(of: channel) { _, _ in chip = nil; showAllChips = false }
-        .toolbarVisibility(tabletop ? .automatic : .hidden, for: .navigationBar)
+        .hgOnChange(of: channel) { _, _ in chip = nil; showAllChips = false }
+        .hgToolbarVisibility(tabletop ? .automatic : .hidden, for: .navigationBar)
         .navigationTitle("发现")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openSeries) { HGDetailView(series: $0) }
@@ -129,10 +129,10 @@ struct HGDiscoverView: View {
         // 放得下（内屏）整排平铺；放不下（外屏）左右滑
         // 14 个频道整排约 900pt：Duo 展开竖屏（约 1003pt 宽）整排放得下、不滑；外屏（382pt）左右滑
         ScrollView(.horizontal, showsIndicators: false) { channelRow(spacing: 16).padding(.horizontal, 16) }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .hgScrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .frame(maxWidth: .infinity)
             .clipped()
-        .animation(.snappy(duration: 0.2), value: channel)
+        .animation(.hgSnappy(duration: 0.2), value: channel)
     }
 
     private func channelRow(spacing: CGFloat) -> some View {
@@ -162,7 +162,7 @@ struct HGDiscoverView: View {
                 HStack(spacing: 8) { ForEach(all) { entryButton($0).frame(width: 88) } }
                     .padding(.horizontal, 16)
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .hgScrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
     }
 
@@ -181,8 +181,8 @@ struct HGDiscoverView: View {
                     }
                     .padding(.leading, 16).padding(.trailing, 8)
                 }
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                Button { withAnimation(.snappy) { showAllChips.toggle() } } label: {
+                .hgScrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                Button { withAnimation(.hgSnappy) { showAllChips.toggle() } } label: {
                     Image(systemName: showAllChips ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold))
                         .foregroundStyle(HGTheme.textSecondary)
                         .frame(width: 40, height: 34).background(HGTheme.surface, in: RoundedRectangle(cornerRadius: HGTheme.radiusSmall + 2, style: .continuous))
@@ -302,7 +302,7 @@ struct HGDiscoverView: View {
             // 内容宽度钉死在屏幕可见宽度：横滑的频道条 / 搜索框不许把整页撑宽
             .frame(width: width)
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .hgScrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .refreshable { await reload() }
     }
 
@@ -589,7 +589,7 @@ struct HGRankScreen: View {
         .background(HGTheme.background)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.visible, for: .navigationBar)
+        .hgToolbarVisibility(.visible, for: .navigationBar)
         .task(id: key) {
             if let z = initialZone, !appliedInitial {
                 appliedInitial = true
@@ -667,7 +667,7 @@ struct HGFindScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(filters.filter { Self.mainFilters.contains($0.type) || moreFilters }) { f in row(f) }
                     if filters.contains(where: { !Self.mainFilters.contains($0.type) }) {
-                        Button { withAnimation(.snappy) { moreFilters.toggle() } } label: {
+                        Button { withAnimation(.hgSnappy) { moreFilters.toggle() } } label: {
                             Label(moreFilters ? "收起" : "更多筛选（人设 / 背景 / 频道）", systemImage: moreFilters ? "chevron.up" : "slider.horizontal.3")
                                 .font(.footnote).foregroundStyle(HGTheme.textSecondary)
                         }
@@ -690,7 +690,7 @@ struct HGFindScreen: View {
         .background(HGTheme.background)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.visible, for: .navigationBar)
+        .hgToolbarVisibility(.visible, for: .navigationBar)
         .onAppear { if !started { started = true; select = ["genre": "short_play", "sort": "hot_score"].merging(preset) { $1 } } }
         .task(id: key) { if started { await reload() } }
     }
@@ -790,7 +790,7 @@ struct HGSearchView: View {
     /// 边打字边出的联想（红果官方搜索联想，剧名条带封面）
     @State private var suggestions: [HGSuggestItem] = []
     /// 没输入时：热门搜索 + 为你推荐
-    @State private var home = HGHomeModel.shared
+    @StateObject private var home = HGHomeModel.shared
     @State private var playing: HGPlayerRequest?
     @FocusState private var focused: Bool
     @State private var linked: HGSeries?
@@ -850,7 +850,7 @@ struct HGSearchView: View {
         .background(HGTheme.background)
         .navigationTitle("搜索")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.visible, for: .navigationBar)
+        .hgToolbarVisibility(.visible, for: .navigationBar)
         .onAppear { if submitted.isEmpty && !isTab { focused = true } }
         .navigationDestination(item: $linked) { HGDetailView(series: $0) }
         .task(id: query) {
@@ -866,7 +866,7 @@ struct HGSearchView: View {
             await home.load("all", "ranklist_hot_sc")
         }
         .hgPresentsPlayer($playing)
-        .onChange(of: source) { _, _ in Task { await load(more: false) } }
+        .hgOnChange(of: source) { _, _ in Task { await load(more: false) } }
     }
 
     /// 没输入时：热门搜索（热搜榜前 10，点了直接搜）+ 为你推荐（推荐榜，左封面 / 中剧名 / 右播放，奈飞搜索页同款）
@@ -895,7 +895,7 @@ struct HGSearchView: View {
               }
               .padding(.horizontal, 16)
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .hgScrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
         Text("为你推荐").font(.title3.weight(.bold)).foregroundStyle(HGTheme.textPrimary).padding(.horizontal, 16).padding(.top, 10)
         if rec.isEmpty {

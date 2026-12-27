@@ -160,7 +160,7 @@ private struct HGReviewRow: View {
 }
 
 struct HGEpisodeSheet: View {
-    let session: HGPlaybackSession
+    @ObservedObject var session: HGPlaybackSession
     let close: () -> Void
     /// 书本半折叠常驻：铺满右半屏、深色、让开右侧系统栏
     var fillsPane = false
@@ -197,7 +197,7 @@ struct HGEpisodeSheet: View {
                     .padding(.horizontal, 16).padding(.trailing, trailingInset).padding(.bottom, 24)
                 }
                 .onAppear { proxy.scrollTo(session.index, anchor: .center) }
-                .onChange(of: session.index) { _, i in withAnimation(.snappy) { proxy.scrollTo(i, anchor: .center) } }
+                .hgOnChange(of: session.index) { _, i in withAnimation(.hgSnappy) { proxy.scrollTo(i, anchor: .center) } }
             }
         }
         .padding(.trailing, 0)

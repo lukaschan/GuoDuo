@@ -40,7 +40,7 @@ struct DTVPlazaView: View {
             }
             .padding(16)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .hgOnGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) { dock }
         .background(DTVTheme.groupedBackground)
         .navigationTitle("壁纸广场")
@@ -183,9 +183,9 @@ private struct DTVPlazaName: View {
 // MARK: - 署名
 
 /// 当前登录账号能用的署名；没登录就只能匿名
-@MainActor @Observable final class DTVPlazaSign {
-    private(set) var me: DTVPlazaAuthor?
-    private(set) var loading = true
+@MainActor final class DTVPlazaSign: ObservableObject {
+    @Published private(set) var me: DTVPlazaAuthor?
+    @Published private(set) var loading = true
 
     func load() async {
         defer { loading = false }
@@ -197,7 +197,7 @@ private struct DTVPlazaName: View {
 }
 
 private struct DTVPlazaSignSection: View {
-    let sign: DTVPlazaSign
+    @ObservedObject var sign: DTVPlazaSign
     /// 记住上次的选择；默认匿名
     @Binding var on: Bool
     let locked: Bool
@@ -230,7 +230,7 @@ private struct DTVPlazaDetail: View {
     /// 抖音条目：打开时现取的作品；传电视走「电视壁纸」同一条通道
     @State private var work: DTVDouyinLink.Work?
     @State private var loadError: String?
-    @State private var wall = DTVWallpaperModel()
+    @StateObject private var wall = DTVWallpaperModel()
     @State private var sending: (text: String, progress: Double)?
     /// 正在下载到手机，可以取消
     @State private var saving: Task<Void, Never>?
@@ -318,7 +318,7 @@ private struct DTVPlazaDetail: View {
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() }.disabled(step != nil) } }
         .interactiveDismissDisabled(step != nil)
         .onAppear { links = DTVAerialLink.all(); if link.map({ !links.contains($0) }) ?? true { link = DTVAerialLink.load() }; player?.play() }
-        .onChange(of: link) { _, l in l?.save() }
+        .hgOnChange(of: link) { _, l in l?.save() }
         .onDisappear { player?.pause() }
         .task {
             if item.isDouyin { if work == nil { await loadDouyin() } }
@@ -326,7 +326,7 @@ private struct DTVPlazaDetail: View {
             else if full == nil { full = await DTVApp.image(DTVPlaza.url(item.file)) }
         }
         .modifier(DTVWorkHost(id: $watching))
-        .onChange(of: watching) { _, id in if id == nil { player?.play() } else { player?.pause() } }
+        .hgOnChange(of: watching) { _, id in if id == nil { player?.play() } else { player?.pause() } }
         .confirmationDialog("举报这张壁纸？", isPresented: $asking, titleVisibility: .visible) {
             Button("侵犯版权或肖像", role: .destructive) { Task { await report(copyright: true) } }
             Button("违规、广告或其他", role: .destructive) { Task { await report(copyright: false) } }
@@ -487,7 +487,7 @@ private struct DTVPlazaShare: View {
     @State private var shared: DTVPlazaItem?
     @State private var existed = false
     @State private var error: String?
-    @State private var sign = DTVPlazaSign()
+    @StateObject private var sign = DTVPlazaSign()
     @AppStorage(DTVApp.key("plaza.sign.on")) private var signOn = false
 
     var body: some View {
@@ -539,7 +539,7 @@ private struct DTVPlazaUpload: View {
     @State private var working: (text: String, progress: Double?)?
     @State private var error: String?
     @State private var done = false
-    @State private var sign = DTVPlazaSign()
+    @StateObject private var sign = DTVPlazaSign()
     @AppStorage(DTVApp.key("plaza.sign.on")) private var signOn = false
 
     var body: some View {
@@ -572,7 +572,7 @@ private struct DTVPlazaUpload: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(done ? "完成" : "取消") { dismiss() }.disabled(working != nil) } }
         .interactiveDismissDisabled(working != nil)
-        .onChange(of: pick) { _, p in if let p { pick = nil; Task { await prepare(p) } } }
+        .hgOnChange(of: pick) { _, p in if let p { pick = nil; Task { await prepare(p) } } }
         .onDisappear { clear() }
     }
 

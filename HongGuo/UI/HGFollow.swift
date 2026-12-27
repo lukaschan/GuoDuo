@@ -1,15 +1,15 @@
 import SwiftUI
-import Observation
+import Combine
 
 /// 关注状态：详情页作者、演职员、个人主页共用一份，在哪点了其他地方一起变
-@MainActor @Observable
-final class HGFollowStore {
+@MainActor
+final class HGFollowStore: ObservableObject {
     static let shared = HGFollowStore()
-    private var states: [String: Bool] = [:]
+    @Published private var states: [String: Bool] = [:]
     func isFollowed(_ id: String) -> Bool { states[id] ?? false }
     func set(_ id: String, _ on: Bool) { if states[id] != on { states[id] = on } }
     /// 用户点关注 / 换号都算一次改动：改动前发出去的查询，回来就作废
-    @ObservationIgnored private var edits = 0
+    private var edits = 0
     func edit(_ id: String, _ on: Bool) { edits += 1; set(id, on) }
     /// 换号 / 退出：上个账号的关注不能留着
     func clear() { edits += 1; states = [:] }
@@ -39,7 +39,7 @@ struct HGFollowButton: View {
     var size: Size = .row
     /// 登录完回来（刷新真实关注状态）
     var onLogin: () -> Void = {}
-    @State private var store = HGFollowStore.shared
+    @StateObject private var store = HGFollowStore.shared
     @State private var busy = false
     @State private var showLogin = false
     @State private var confirm = false

@@ -4,8 +4,8 @@ import QuartzCore
 /// 推荐：登录了红果账号 → 先用红果首页「推荐」流（账号个性化，同绿果TV forYou）；
 /// 没登录 / 推荐流失败或翻完 → 红果五个片库（热播榜 / 真人剧 / 漫剧 / AI 剧 / 真人热播）拼成随机剧池。
 /// 竖滑一屏一部，每部只放第 1 集；放完自动滑到下一部。感兴趣点「看全集」进整部剧。
-@MainActor @Observable
-final class HGFeedModel {
+@MainActor
+final class HGFeedModel: ObservableObject {
     /// 全 App 一份：打开 App 就在后台备片，点进推荐直接放本地文件
     static let shared = HGFeedModel()
 
@@ -31,10 +31,10 @@ final class HGFeedModel {
     /// 下载慢被跳过的：过一会儿再排回剧池（多半已在后台下完，秒进）
     private var slowSkipped: [HGSeries] = []
     /// 推荐列表：下好的都在这里（看过的也留着，划回去还能看）
-    private(set) var items: [Item] = []
-    private(set) var wantLandscape = false
+    @Published private(set) var items: [Item] = []
+    @Published private(set) var wantLandscape = false
     var isReady: Bool { true }
-    private(set) var error: String?
+    @Published private(set) var error: String?
 
     // 剧池
     private var pool: [HGSeries] = []
@@ -56,9 +56,9 @@ final class HGFeedModel {
     /// 连续失败 3 次 / 翻完：本次启动不再走推荐流，全用片库随机
     private var forYouDown = false
     /// 当前推荐是不是来自账号推荐流（调试 / 界面提示用）
-    private(set) var personal = false
+    @Published private(set) var personal = false
     /// 推荐频道（同红果首页顶部，服务端下发 45 关注 / 36 漫剧 / 39 真人剧 / 16 推荐）+ 合集（系列剧推荐榜）
-    private(set) var channel = UserDefaults.standard.string(forKey: "hg.feed.channel") ?? "16"
+    @Published private(set) var channel = UserDefaults.standard.string(forKey: "hg.feed.channel") ?? "16"
     static let channels: [(String, String)] = [("45", "关注"), ("album", "合集"), ("36", "漫剧"), ("39", "真人剧"), ("16", "推荐")]
     /// 换频道 / 刷新的代次：旧的补货回来直接丢
     private var gen = 0
@@ -133,7 +133,7 @@ final class HGFeedModel {
     }
 
     /// 推荐页当前划到第几部
-    var consumed = 0
+    @Published var consumed = 0
     private var stockAhead: Int { items.count - consumed - 1 }
 
     /// 一部一部来：取集列表 → 取源 → 下载解密 → 进列表。拿到什么放什么，不按横竖挑
@@ -328,7 +328,7 @@ enum HGFeedPosture {
 }
 
 struct HGFeedView: View {
-    @State private var model = HGFeedModel.shared
+    @StateObject private var model = HGFeedModel.shared
     @State private var current: String?
     /// 当前一屏的播放会话（只有一个 AVPlayer 在跑）；下一部的第 1 集提前下好
     @State private var session: HGPlaybackSession?
@@ -380,11 +380,10 @@ struct HGFeedView: View {
                                     .id(item.id)
                             }
                         }
-                        .scrollTargetLayout()
-                        .hgDisableScrollToTop()   // 点屏幕顶部不再跳回第一部
+                        // iOS 16 兼容：scrollTargetBehavior/scrollPosition 是 iOS 17 的，
+                        // 改用 UIScrollView pagingEnabled + KVO 报页（见 HGCompat16）
+                        .background(HGPagingProbe(ids: model.items.map(\.id), selection: $current).frame(width: 0, height: 0))
                     }
-                    .scrollTargetBehavior(.paging)
-                    .scrollPosition(id: $current)
 
                     .scrollIndicators(.hidden)
                     .refreshable {
@@ -437,19 +436,19 @@ struct HGFeedView: View {
             if sideRail { Color.black.frame(width: railReserve) }
           }
           .ignoresSafeArea()
-          .onChange(of: posture, initial: true) { _, want in
+          .hgOnChange(of: posture, initial: true) { _, want in
               model.setWant(landscape: want, keep: current)
               if current == nil || !model.items.contains(where: { $0.id == current }) { current = model.items.first?.id }
           }
         }
         .ignoresSafeArea()
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .hgToolbarVisibility(.hidden, for: .navigationBar)
         // 推荐页不要主菜单（竖屏半折叠下半屏是触控板，系统标签栏会盖在上面）
-        .toolbarVisibility(.hidden, for: .tabBar)
-        .onChange(of: current) { _, id in focus(id) }
-        .onChange(of: qualityRaw) { _, _ in warm?.stop(); warm = nil; warmID = nil }
+        .hgToolbarVisibility(.hidden, for: .tabBar)
+        .hgOnChange(of: current) { _, id in focus(id) }
+        .hgOnChange(of: qualityRaw) { _, _ in warm?.stop(); warm = nil; warmID = nil }
         // 列表从空到有（切到还没备好的那种画幅、等它下完）：落到第一部
-        .onChange(of: model.items.first?.id) { _, first in if current == nil { current = first } }
+        .hgOnChange(of: model.items.first?.id) { _, first in if current == nil { current = first } }
         // 开播 3 秒算看过：下次启动不再推荐同一集
         // （读进度放在小视图里：推荐页 body 不跟着每 0.25 秒重算）
         .background {
@@ -460,7 +459,7 @@ struct HGFeedView: View {
             }
         }
         // 只有推荐真的在前台才放：切到别的 tab 暂停，切回来接着放
-        .onChange(of: front, initial: true) { _, f in
+        .hgOnChange(of: front, initial: true) { _, f in
             active = f
             // 首页标签栏胶囊收起 → 推荐右侧栏从它的位置长出来；离开时直接复位（标签栏自己会弹回来）
             if f { railEnterAt = Date(); railMorph = 0; withAnimation(.spring(response: 0.45, dampingFraction: 0.82).delay(0.08)) { railMorph = 1 } }
@@ -469,7 +468,7 @@ struct HGFeedView: View {
             else { session?.suspend() }
         }
         .onDisappear { if !front { active = false; session?.suspend() } }
-        .onChange(of: scenePhase) { _, p in
+        .hgOnChange(of: scenePhase) { _, p in
             if p == .background, !HGBackgroundPlayback.enabled, let s = session, !s.pip.active, !s.pip.starting { s.pauseForBackground() }
         }
         .navigationDestination(item: $detailSeries) { HGDetailView(series: $0, fromFeed: true) }
@@ -607,11 +606,11 @@ extension Array {
 
 /// 开播满 3 秒回调一次；只有它读播放进度
 struct HGWatchedProbe: View {
-    let session: HGPlaybackSession
+    @ObservedObject var session: HGPlaybackSession
     let onWatched: () -> Void
     var body: some View {
         Color.clear
-            .onChange(of: session.position >= 3) { _, w in if w { onWatched() } }
+            .hgOnChange(of: session.position >= 3) { _, w in if w { onWatched() } }
             .allowsHitTesting(false)
     }
 }

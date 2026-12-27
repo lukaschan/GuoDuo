@@ -6,10 +6,16 @@ import UIKit
 
 enum DDTheme { static let sheetCornerRadius: CGFloat = 32; static let shareSheetHeight: CGFloat = 300 }
 
+// iOS 16 兼容：@Entry 是 iOS 18 的，改回手写 EnvironmentKey
+private struct DYHingeClosedKey: EnvironmentKey { static let defaultValue = false }
+private struct DYStacksLandscapeCommentsKey: EnvironmentKey { static let defaultValue = false }
+private struct DYDuoLandscapeWindowKey: EnvironmentKey { static let defaultValue = false }
+private struct DYSheetDragKey: EnvironmentKey { static let defaultValue: DYSheetDragActions? = nil }
+
 extension EnvironmentValues {
-    @Entry var dyHingeClosed: Bool = false
-    @Entry var dyStacksLandscapeComments = false
-    @Entry var dyDuoLandscapeWindow = false
+    var dyHingeClosed: Bool { get { self[DYHingeClosedKey.self] } set { self[DYHingeClosedKey.self] = newValue } }
+    var dyStacksLandscapeComments: Bool { get { self[DYStacksLandscapeCommentsKey.self] } set { self[DYStacksLandscapeCommentsKey.self] = newValue } }
+    var dyDuoLandscapeWindow: Bool { get { self[DYDuoLandscapeWindowKey.self] } set { self[DYDuoLandscapeWindowKey.self] = newValue } }
 }
 
 enum DYDuoMetrics {
@@ -166,7 +172,7 @@ struct DYSheetDragActions {
 }
 
 extension EnvironmentValues {
-    @Entry var dySheetDrag: DYSheetDragActions? = nil
+    var dySheetDrag: DYSheetDragActions? { get { self[DYSheetDragKey.self] } set { self[DYSheetDragKey.self] = newValue } }
 }
 
 /// Shared dismissal arbitration. A vertical scroll that began below the top
@@ -237,7 +243,7 @@ private struct DYBottomSheetPresenter<Panel: View>: ViewModifier {
     func body(content: Content) -> some View {
         content.fullScreenCover(isPresented: $isPresented) {
             DYEdgeBottomPanel(kind: kind, panel: panel)
-                .presentationBackground(.clear)
+                .hgPresentationBackground(.clear)
                 .dyCommentStatusVisibility(hidden: hidesStatusBar)
         }
     }
@@ -304,7 +310,7 @@ private struct DYEdgePanelSurface<Panel: View>: View {
                     dragOffset = min(height, max(0, offset))
                 }, finish: { shouldClose in
                     if shouldClose { onClose() }
-                    else { withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { dragOffset = 0 } }
+                    else { withAnimation(reduceMotion ? nil : .hgSnappy(duration: 0.22)) { dragOffset = 0 } }
                 }))
         }
         .frame(width: width, height: height, alignment: .top)
@@ -414,7 +420,7 @@ struct DYHingeStateRoot: ViewModifier {
                              DYDuoMetrics.isDuoHardware && (closed || (fullyOpen && compactWindow)))
                 .environment(\.dyDuoLandscapeWindow,
                              DYDuoMetrics.isDuoHardware && fullyOpen && !compactWindow)
-                .onGeometryChange(for: Bool.self) { geo in
+                .hgOnGeometryChange(for: Bool.self) { geo in
                     // Use the app window, including half-width Split View panes.
                     let insets = geo.safeAreaInsets
                     let width = geo.size.width + insets.leading + insets.trailing
@@ -464,7 +470,7 @@ private struct DYRailReservedNudgeBox<Content: View>: View {
             // Measure the unshifted wrapper so our own translation cannot cause feedback.
             .background {
                 Color.clear
-                    .onGeometryChange(for: CGSize.self) { proxy in
+                    .hgOnGeometryChange(for: CGSize.self) { proxy in
                         DYReservedNudge.offset(in: proxy, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace)
                     } action: { new in
                         if hypot(new.width - nudge.width, new.height - nudge.height) > 0.5 { nudge = new }

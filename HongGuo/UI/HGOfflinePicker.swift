@@ -7,7 +7,7 @@ struct HGOfflinePicker: View {
     let detail: HGDetail
     /// 看到第几集（0 起）；没看过 = nil
     let watched: Int?
-    @State private var offline = HGOffline.shared
+    @StateObject private var offline = HGOffline.shared
     @State private var picked: Set<String> = []
     @State private var custom = false
     @Environment(\.dismiss) private var dismiss

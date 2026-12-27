@@ -2,13 +2,13 @@
 import SwiftUI
 
 struct DTVInstallView: View {
-    @State private var scanner = DTVScanner()
-    @State private var installer = DTVInstaller()
+    @StateObject private var scanner = DTVScanner()
+    @StateObject private var installer = DTVInstaller()
     @State private var recent = DTVRecent.load()
     @State private var manual = ""
     @State private var manualError: String?
     @State private var picked: DTVDevice?
-    @State private var catalog = DTVCatalog()
+    @StateObject private var catalog = DTVCatalog()
     @State private var app: DTVPackage?
     @State private var showTutorial = false
     @AppStorage(DTVApp.key("tv.tutorialSeen")) private var tutorialSeen = false

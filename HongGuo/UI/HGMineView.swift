@@ -4,8 +4,8 @@ import SwiftUI
 struct HGMineView: View {
     enum Shelf: String, CaseIterable { case history = "历史", favorites = "收藏", likes = "点赞", reserve = "预约" }
     enum Filter: String, CaseIterable { case all = "全部", comic = "漫剧", ten = "看10集以上" }
-    @State private var library = HGLibrary.shared
-    @State private var feedbackStore = FCFeedbackStore.shared
+    @StateObject private var library = HGLibrary.shared
+    @StateObject private var feedbackStore = FCFeedbackStore.shared
     @ObservedObject private var noticeStore = ODNoticeStore.shared
     @State private var account: HGAccountStatus?
     @State private var info: HGAccountInfo?
@@ -18,7 +18,7 @@ struct HGMineView: View {
     @State private var resume: HGPlayerRequest?
     @AppStorage("hg.mine.shelf") private var shelf: Shelf = .history
     @AppStorage(HGOffline.modeKey) private var offlineMode = false
-    @State private var offline = HGOffline.shared
+    @StateObject private var offline = HGOffline.shared
     @State private var filter: Filter = .all
     @State private var managing = false
 
@@ -45,7 +45,7 @@ struct HGMineView: View {
             .refreshable { await refreshAccount() }
         }
         .background(HGTheme.background)
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .hgToolbarVisibility(.hidden, for: .navigationBar)
         .navigationTitle("我的")
         .task { await refreshAccount() }
         .sheet(isPresented: $showLogin, onDismiss: { Task { await refreshAccount() } }) {
@@ -284,7 +284,7 @@ struct HGMineView: View {
             }
             .accessibilityIdentifier(shelf == .history ? "hg.shelf.history" : "hg.shelf.\(shelf)")
             if full.count > Self.foldLimit && !managing {
-                Button { withAnimation(.snappy(duration: 0.25)) { expanded.toggle() } } label: {
+                Button { withAnimation(.hgSnappy(duration: 0.25)) { expanded.toggle() } } label: {
                     HStack(spacing: 4) {
                         Text(expanded ? "收起" : "展开全部 \(full.count) 部")
                         Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2.weight(.semibold))
@@ -716,7 +716,7 @@ struct HGSeriesListScreen: View {
     let kind: Kind
     /// 云端 + 本机合并后的「已看到第几集」（series_id → 集序号）
     var watched: [String: Int] = [:]
-    @State private var library = HGLibrary.shared
+    @StateObject private var library = HGLibrary.shared
     private let columns = [GridItem(.adaptive(minimum: 104, maximum: 180), spacing: 12, alignment: .top)]
 
     var body: some View {
@@ -799,7 +799,7 @@ struct HGCloudHistoryScreen: View {
 struct HGSeriesGridScreen: View {
     let title: String
     let items: [HGSeries]
-    @State private var library = HGLibrary.shared
+    @StateObject private var library = HGLibrary.shared
     private let columns = [GridItem(.adaptive(minimum: 104, maximum: 180), spacing: 12, alignment: .top)]
     var body: some View {
         ScrollView {
@@ -837,7 +837,7 @@ struct HGMineSettings: View {
     @AppStorage(HGHomeStyle.key) private var homeStyle = HGHomeStyle.shelf.rawValue
     @AppStorage(HGAppearance.key) private var appearance = HGAppearance.dark.rawValue
     @State private var cacheBytes: Int64?
-    @State private var feedback = FCFeedbackStore.shared
+    @StateObject private var feedback = FCFeedbackStore.shared
     @ObservedObject private var notices = ODNoticeStore.shared
 
     private var unread: Int { feedback.unreadCount + notices.unread }
@@ -976,7 +976,7 @@ private struct HGSettingsPage: ViewModifier {
 
 /// 设置 → 播放与沉浸
 private struct HGPlaybackSettingsPage: View {
-    @Bindable private var library = HGLibrary.shared
+    @StateObject private var library = HGLibrary.shared
     @AppStorage(HGQuality.key) private var qualityRaw = HGQuality.auto.rawValue
     @AppStorage("hg.fillWidth") private var fillWidth = true
     @AppStorage(DYVideoAmbient.key) private var ambientLevel = DYVideoAmbient.defaultLevel
@@ -1032,7 +1032,7 @@ private struct HGPlaybackSettingsPage: View {
                     Toggle("自动沉浸式", isOn: $autoImmersive).labelsHidden().tint(HGTheme.toggleOn)
                         .accessibilityIdentifier("hg.settings.autoImmersive")
                 }
-                .onChange(of: autoImmersive) { _, _ in HGImmersive.shared.override = nil }
+                .hgOnChange(of: autoImmersive) { _, _ in HGImmersive.shared.override = nil }
                 HGSettingRow(icon: "circle.dashed", tint: HGTheme.settingOrange, title: "灵动岛进度圈",
                              subtitle: "沉浸式播放时，进度绕着灵动岛 / 前摄画一圈") {
                     Toggle("灵动岛进度圈", isOn: $cameraRing).labelsHidden().tint(HGTheme.toggleOn)
@@ -1190,7 +1190,7 @@ private struct HGTVSettingsPage: View {
 
 /// 设置 → 反馈与通知
 private struct HGHelpSettingsPage: View {
-    @State private var feedback = FCFeedbackStore.shared
+    @StateObject private var feedback = FCFeedbackStore.shared
     @ObservedObject private var notices = ODNoticeStore.shared
 
     var body: some View {

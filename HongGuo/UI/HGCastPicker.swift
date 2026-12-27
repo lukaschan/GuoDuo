@@ -4,7 +4,7 @@ import SwiftUI
 struct HGCastPicker: View {
     let onPick: (HGCastTarget) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var browser = HGCastBrowser()
+    @StateObject private var browser = HGCastBrowser()
     @State private var manual = ""
     @State private var checking = false
     @State private var manualError: String?
@@ -70,7 +70,7 @@ struct HGCastPicker: View {
 
 /// 播放页顶部：正在投屏的提示条（点「停止」收回手机接着放）
 struct HGCastBanner: View {
-    let session: HGCastSession
+    @ObservedObject var session: HGCastSession
     let onStop: () -> Void
     var body: some View {
         if let t = session.target {
@@ -102,7 +102,7 @@ struct HGCastMenu: View {
     let onPaired: (DTVPaired) -> Void
     let onPick: (HGCastTarget) -> Void
     let onManual: () -> Void
-    @State private var browser = HGCastBrowser()
+    @StateObject private var browser = HGCastBrowser()
     @State private var paired: [DTVPaired] = []
 
     var body: some View {
