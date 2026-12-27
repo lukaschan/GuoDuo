@@ -1,5 +1,6 @@
 // 局域网找安卓电视（Bonjour `_adb._tcp`）+ 「安装到电视」整条流程的状态机。
 import Foundation
+import Combine
 import CryptoKit
 import UIKit
 import Darwin

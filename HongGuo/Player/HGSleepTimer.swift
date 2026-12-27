@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 /// 定时关闭：到点或再看完几集后暂停。全局一份，换集、换剧、转屏都不丢；不跨 App 重启
 @MainActor

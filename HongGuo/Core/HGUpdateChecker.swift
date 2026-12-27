@@ -11,15 +11,16 @@ struct HGUpdate: Equatable, Identifiable {
     let version: String        // 1.0.0（不带 v）
     let tag: String            // v1.0.0
     var notes: String          // Markdown 更新说明，可能为空
+    var page: URL?             // fork 版：Release 页地址
     var id: String { tag }
-    var pageURL: URL { HGUpdateChecker.updatePage }
+    var pageURL: URL { page ?? HGUpdateChecker.updatePage }
 }
 
 enum HGUpdateChecker {
-    static let repo = "81199000/GuoDuo"
+    static let repo = "lukaschan/GuoDuo"  // iOS 16 fork：更新只看 fork 的 Release，别把用户推去装要求 18.4 的上游版
     /// 自家分发（Cloudflare R2 + 一键签官网）
     static let distBase = "https://dl.oneduo.app/guoduo"
-    static let updatePage = URL(string: "https://oneduo.app/")!
+    static let updatePage = URL(string: "https://github.com/lukaschan/GuoDuo/releases")!
     /// 上游取源核心（GPL-3.0），「关于」里注明出处
     static let upstreamRepo = "jackotom/hongguo-drama"
     static let dismissedKey = "hg.update.dismissed.v1"
@@ -82,19 +83,24 @@ enum HGUpdateChecker {
             """)
         }
         #endif
-        guard let url = URL(string: "\(distBase)/guoduo.json") else { throw Failure.network }
+        // iOS 16 fork：查 fork 仓库的 Release，认 v<版本>-ios16.<n> 标签
+        guard let url = URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=10") else { throw Failure.network }
         let data: Data
         do {
             let (d, resp) = try await session.data(for: request(url))
             guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw Failure.network }
             data = d
         } catch { throw Failure.network }
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let app = (obj["apps"] as? [[String: Any]])?.first,
-              let ver = app["version"] as? String, ver.first?.isNumber == true else { throw Failure.noRelease }
-        let tag = "v" + ver
-        let fallback = app["versionDescription"] as? String ?? ""
-        return HGUpdate(version: ver, tag: tag, notes: await notes(for: tag, fallback: fallback))
+        guard let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw Failure.noRelease }
+        for rel in list {
+            guard let tag = rel["tag_name"] as? String, tag.contains("-ios16.") else { continue }
+            let ver = tag.dropFirst().split(separator: "-").first.map(String.init) ?? ""
+            guard ver.first?.isNumber == true else { continue }
+            let body = rel["body"] as? String ?? ""
+            let page = (rel["html_url"] as? String).flatMap(URL.init(string:))
+            return HGUpdate(version: ver, tag: tag, notes: body, page: page)
+        }
+        throw Failure.noRelease
     }
 
     /// 更新说明：dl.oneduo.app 上的 docs/releases/<tag>.md → 软件源里的纯文本说明

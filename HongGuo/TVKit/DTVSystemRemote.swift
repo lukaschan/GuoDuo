@@ -1,6 +1,7 @@
 // 遥控整个电视：按键经网络调试（ADB）直接发给电视系统，桌面、设置、其他 App 都能操作，电视上不装电视端 也行。
 // 一条连接一直开着连续发键；退出遥控页 / App 进后台就断开。
 import Foundation
+import Combine
 
 @MainActor
 final class DTVSystemRemote: ObservableObject {
