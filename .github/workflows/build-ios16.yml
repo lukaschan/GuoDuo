@@ -23,14 +23,13 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: xcode-27  # 代码用了 iOS 27.1 守卫 API，需要 Xcode 27 SDK；部署目标仍是 16.0
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
         run: |
           ls /Applications | grep -i xcode || true
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
           xcodebuild -version
           swift --version
       - name: Install XcodeGen
