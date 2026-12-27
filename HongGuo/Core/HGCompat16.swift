@@ -118,7 +118,7 @@ extension View {
     }
 
     /// iOS 17 的 navigationDestination(item:)；iOS 16 用 isActive 的 NavigationLink 程序化推进
-    @ViewBuilder func hgNavigationDestination<Item, Destination: View>(
+    @ViewBuilder func hgNavigationDestination<Item: Hashable, Destination: View>(
         item: Binding<Item?>,
         @ViewBuilder destination: @escaping (Item) -> Destination
     ) -> some View {
