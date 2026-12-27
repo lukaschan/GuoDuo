@@ -407,7 +407,7 @@ struct HGShelfHome: View {
             guard router.player == nil else { return }
             preview.cancel(); heldOrder = []
         }
-        .navigationDestination(item: $openSeries) { HGDetailView(series: $0) }
+        .hgNavigationDestination(item: $openSeries) { HGDetailView(series: $0) }
         .hgPresentsPlayer($playing)
         .accessibilityIdentifier("hg.shelf")
     }

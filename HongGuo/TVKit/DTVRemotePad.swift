@@ -284,7 +284,7 @@ struct DTVPickScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { recent = DTVRecent.load(); scanner.start() }
         .onDisappear { scanner.stop() }
-        .navigationDestination(item: $open) { DTVRemotePad(target: $0, finder: finder) }
+        .hgNavigationDestination(item: $open) { DTVRemotePad(target: $0, finder: finder) }
     }
 
     private func row(_ d: DTVDevice) -> some View {

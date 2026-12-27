@@ -82,7 +82,7 @@ private struct HGDetailBody: View {
         .task { if !seasonSeed.isEmpty { seasons = seasonSeed }; await loadExtras() }
 
         .task { await loadAuthor() }
-        .navigationDestination(item: $openAuthor) { HGAuthorScreen(author: $0, onPlay: onPlay) }
+        .hgNavigationDestination(item: $openAuthor) { HGAuthorScreen(author: $0, onPlay: onPlay) }
         .hgPresentsPlayer($playing)
         .sheet(isPresented: $showDownload) {
             if let d = detail {

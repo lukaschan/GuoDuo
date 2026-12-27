@@ -1,5 +1,20 @@
 import SwiftUI
 import AVKit
+import Combine
+
+/// iOS 16 兼容：原 @State session 可整段换会话，@StateObject 只读，
+/// 故用 holder 持有可替换的 session，并把它的 objectWillChange 转发出来驱动重绘
+@MainActor final class HGSessionHolder: ObservableObject {
+    @Published var session: HGPlaybackSession { didSet { observe() } }
+    private var cancellable: AnyCancellable?
+    init(_ session: HGPlaybackSession) {
+        self.session = session
+        observe()
+    }
+    private func observe() {
+        cancellable = session.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
+}
 
 /// DouDuo 式竖滑短剧播放页：一集一页，上下滑切集；手势层原样用 DouDuo 的 PlayerGestureView。
 /// 推荐流把一屏播放页嵌进来时提供的回调
@@ -76,7 +91,8 @@ struct HGPlayerScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var hSize
-    @StateObject private var session: HGPlaybackSession
+    @StateObject private var sessionHolder: HGSessionHolder
+    private var session: HGPlaybackSession { sessionHolder.session }
     @State private var page: Int?
     @StateObject private var library = HGLibrary.shared
 
@@ -182,14 +198,14 @@ struct HGPlayerScreen: View {
     private let feed: HGFeedHooks?
 
     init(request: HGPlayerRequest) {
-        _session = StateObject(wrappedValue: HGPlaybackSession.session(for: request))
-        _page = StateObject(wrappedValue: request.index)
+        _sessionHolder = StateObject(wrappedValue: HGSessionHolder(HGPlaybackSession.session(for: request)))
+        _page = State(initialValue: request.index)
         feed = nil
     }
 
     init(feedSession: HGPlaybackSession, hooks: HGFeedHooks) {
-        _session = StateObject(wrappedValue: feedSession)
-        _page = StateObject(wrappedValue: feedSession.index)
+        _sessionHolder = StateObject(wrappedValue: HGSessionHolder(feedSession))
+        _page = State(initialValue: feedSession.index)
         feed = hooks
     }
 
@@ -490,7 +506,7 @@ struct HGPlayerScreen: View {
             old.stop()
             let fresh = HGPlaybackSession.session(for: r)
             fresh.onSeriesEnd = { continueNextSeason() }
-            session = fresh
+            sessionHolder.session = fresh
             page = r.index
             detailShown = false
             fresh.start()
@@ -1568,7 +1584,7 @@ struct HGPlayerScreen: View {
                 old.stop()
                 let fresh = HGPlaybackSession.session(for: HGPlayerRequest(series: s, episodes: d.episodes, index: 0, startAt: 0))
                 fresh.onSeriesEnd = { continueNextSeason() }
-                session = fresh
+                sessionHolder.session = fresh
                 page = 0
                 fresh.start()
             } else if let soon = later.first {

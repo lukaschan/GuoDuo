@@ -91,8 +91,8 @@ struct HGDiscoverView: View {
         .hgToolbarVisibility(tabletop ? .automatic : .hidden, for: .navigationBar)
         .navigationTitle("发现")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $openSeries) { HGDetailView(series: $0) }
-        .navigationDestination(item: $entry) { e in
+        .hgNavigationDestination(item: $openSeries) { HGDetailView(series: $0) }
+        .hgNavigationDestination(item: $entry) { e in
             switch e {
             case .filter: HGFindScreen()
             case .rank: HGRankScreen()
@@ -100,7 +100,7 @@ struct HGDiscoverView: View {
             case .upcoming: HGRankScreen(title: "预约", fixedBoard: "ranklist_subscribe")
             }
         }
-        .navigationDestination(item: $rankZone) { z in HGRankScreen(initialZone: z) }
+        .hgNavigationDestination(item: $rankZone) { z in HGRankScreen(initialZone: z) }
     }
 
     private var loadKey: String { channel.rawValue + "|" + (chip.map { "\($0.type)=\($0.id)" } ?? "") }
@@ -416,7 +416,7 @@ struct HGWaterfall: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("hg.waterfall.\(n)")
         // 本页自己压详情：所在页面若是「条件式」跳转进来的（筛选 / 排行榜），按值跳转会把详情压到本页下面，点了没反应要返回才看到
-        .navigationDestination(item: $openSeries) { HGDetailView(series: $0) }
+        .hgNavigationDestination(item: $openSeries) { HGDetailView(series: $0) }
     }
 
     private func split(_ n: Int, _ w: CGFloat) -> [[HGSeries]] {
@@ -852,7 +852,7 @@ struct HGSearchView: View {
         .navigationBarTitleDisplayMode(.inline)
         .hgToolbarVisibility(.visible, for: .navigationBar)
         .onAppear { if submitted.isEmpty && !isTab { focused = true } }
-        .navigationDestination(item: $linked) { HGDetailView(series: $0) }
+        .hgNavigationDestination(item: $linked) { HGDetailView(series: $0) }
         .task(id: query) {
             // 联想：停手 0.25 秒再请求；只有红果有联想
             let q = query.trimmingCharacters(in: .whitespaces)

@@ -268,15 +268,16 @@ enum DTVPlaza {
         ex.metadata = []
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("plaza-up-\(UUID().uuidString.prefix(8)).\(type == .mp4 ? "mp4" : "mov")")
         do {
-            async let watching: Void = { for await s in ex.states(updateInterval: 0.3) { if case .exporting(let p) = s { progress(p.fractionCompleted * 0.3) } } }()
+            // states(updateInterval:) 是 iOS 18 的，改轮询 progress（各版本都有）
+            let watching = Task { while !Task.isCancelled { progress(Double(ex.progress) * 0.3); try? await Task.sleep(nanoseconds: 300_000_000) } }
             try await ex.export(to: out, as: type)
-            await watching
+            watching.cancel()
             let done = AVURLAsset(url: out)
             // 导出被截短不能当成功
             guard try await done.load(.duration).seconds > seconds - 0.5 else { throw Failure(errorDescription: "视频没处理完整，请重试") }
             let gen = AVAssetImageGenerator(asset: done)
             gen.appliesPreferredTrackTransform = true
-            gen.dynamicRangePolicy = .forceSDR
+            if #available(iOS 18.0, *) { gen.dynamicRangePolicy = .forceSDR }
             gen.maximumSize = CGSize(width: 1280, height: 1280)
             let cg = try await gen.image(at: CMTime(seconds: min(1, seconds / 2), preferredTimescale: 600)).image
             guard let t = thumb(UIImage(cgImage: cg)) else { throw Failure(errorDescription: "封面生成失败") }

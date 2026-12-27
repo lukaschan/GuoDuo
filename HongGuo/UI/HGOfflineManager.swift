@@ -60,7 +60,7 @@ struct HGOfflineManager: View {
         .background(HGTheme.background)
         .navigationTitle("离线视频")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $openDetail) { HGDetailView(series: $0) }
+        .hgNavigationDestination(item: $openDetail) { HGDetailView(series: $0) }
         .confirmationDialog("删掉看过的 \(offline.watchedCount) 集？", isPresented: $confirmWatched, titleVisibility: .visible) {
             Button("清理 \(size(offline.watchedBytes))", role: .destructive) { offline.cleanWatched() }
         }

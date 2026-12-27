@@ -40,7 +40,7 @@ struct HGAuthorScreen: View {
         .hgToolbarVisibility(.visible, for: .navigationBar)
         .task { if profile == nil { await refresh() } }
         .task { if items.isEmpty { await load() } }
-        .navigationDestination(item: $openSeries) { HGDetailView(series: $0, onPlay: onPlay, fromAuthor: author.id) }
+        .hgNavigationDestination(item: $openSeries) { HGDetailView(series: $0, onPlay: onPlay, fromAuthor: author.id) }
     }
 
     private var header: some View {

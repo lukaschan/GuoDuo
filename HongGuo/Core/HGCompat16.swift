@@ -117,6 +117,28 @@ extension View {
         }
     }
 
+    /// iOS 17 的 navigationDestination(item:)；iOS 16 用 isActive 的 NavigationLink 程序化推进
+    @ViewBuilder func hgNavigationDestination<Item, Destination: View>(
+        item: Binding<Item?>,
+        @ViewBuilder destination: @escaping (Item) -> Destination
+    ) -> some View {
+        if #available(iOS 17.0, *) {
+            navigationDestination(item: item, destination: destination)
+        } else {
+            background {
+                NavigationLink(isActive: Binding(
+                    get: { item.wrappedValue != nil },
+                    set: { if !$0 { item.wrappedValue = nil } }
+                )) {
+                    if let value = item.wrappedValue { destination(value) }
+                } label: {
+                    EmptyView()
+                }
+                .hidden()
+            }
+        }
+    }
+
     /// iOS 17 的 sensoryFeedback(_:trigger:)
     func hgSensoryFeedback<T: Equatable>(_ feedback: HGSensoryFeedback, trigger: T) -> some View {
         hgOnChange(of: trigger) { _, _ in feedback.play() }
@@ -136,7 +158,7 @@ enum HGScrollBounceBehavior {
         switch self {
         case .basedOnSize: .basedOnSize
         case .always: .always
-        case .never: .never
+        case .never: .basedOnSize   // 系统没有 never，内容不满屏时不弹最接近
         }
     }
 }

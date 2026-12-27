@@ -224,9 +224,9 @@ struct HGHomeView: View {
         .task(id: zone) { await loadHero() }
         .task(id: genre) { await loadThemes() }
         .task { await loadAccountShelves() }
-        .navigationDestination(item: $openSeries) { HGDetailView(series: $0) }
-        .navigationDestination(item: $find) { HGFindScreen(title: $0.title, preset: $0.preset) }
-        .navigationDestination(item: $sourceGenre) { HGSourceGenreScreen(route: $0) }
+        .hgNavigationDestination(item: $openSeries) { HGDetailView(series: $0) }
+        .hgNavigationDestination(item: $find) { HGFindScreen(title: $0.title, preset: $0.preset) }
+        .hgNavigationDestination(item: $sourceGenre) { HGSourceGenreScreen(route: $0) }
         .hgPresentsPlayer($playing)
     }
 

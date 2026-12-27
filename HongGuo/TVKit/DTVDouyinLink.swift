@@ -168,9 +168,10 @@ enum DTVDouyinLink {
         ex.shouldOptimizeForNetworkUse = true
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("dy-wide-\(UUID().uuidString.prefix(8)).mp4")
         do {
-            async let watching: Void = { for await s in ex.states(updateInterval: 0.3) { if case .exporting(let p) = s { progress(p.fractionCompleted) } } }()
+            // states(updateInterval:) 是 iOS 18 的，改轮询 progress（各版本都有）
+            let watching = Task { while !Task.isCancelled { progress(Double(ex.progress)); try? await Task.sleep(nanoseconds: 300_000_000) } }
             try await ex.export(to: out, as: .mp4)
-            await watching
+            watching.cancel()
             return out
         } catch {
             try? FileManager.default.removeItem(at: out)

@@ -467,7 +467,7 @@ struct DTVRemoteScreen: View {
             if !Task.isCancelled { searchedLong = true }
         }
         .onDisappear { finder.stop() }
-        .navigationDestination(item: $remote) { DTVRemotePad(target: $0, finder: finder) }
+        .hgNavigationDestination(item: $remote) { DTVRemotePad(target: $0, finder: finder) }
         .modifier(DTVActionsHost(actions: actions))
         .modifier(DTVScanHost(text: $scanned) { text in Task { await connect(scanned: text) } })
         .onAppear { if let t = initialScan, !usedInitial { usedInitial = true; scanned = t } }

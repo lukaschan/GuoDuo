@@ -55,7 +55,7 @@ struct HGMineView: View {
             Task { await logout() }
         }) }.presentationDetents([.large]) }
         .hgPresentsPlayer($resume)
-        .navigationDestination(item: $openDetail) { HGDetailView(series: $0) }
+        .hgNavigationDestination(item: $openDetail) { HGDetailView(series: $0) }
     }
 
     // MARK: 顶部：头像 / 昵称 / 红果号 / 数字
