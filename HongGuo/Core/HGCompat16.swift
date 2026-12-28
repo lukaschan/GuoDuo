@@ -291,11 +291,18 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
         private var onMoving: ((Bool) -> Void)?
         private var lastReported: ID?
         private var moving = false
+        /// 程序化滚动（外部改 selection，如播完自动切下集）的目标页。
+        /// 滚动途中 KVO 报的还是旧页/中间页，若照常写回 selection，界面会以为用户翻回去了
+        /// 而切回旧集，滚动落到新页又报新集再切回来——上下跳闪、下集播不起来。
+        /// 故程序化滚动期间抑制位置回报，落到目标页（或用户抓屏、超时兜底）才解除。
+        private var programmaticTarget: ID?
+        private var programmaticGen = 0
 
         func update(ids: [ID], selection: Binding<ID?>, onMoving: ((Bool) -> Void)?) {
             self.ids = ids
             self.selection = selection
             self.onMoving = onMoving
+            if let t = programmaticTarget, !ids.contains(t) { programmaticTarget = nil }
             syncToSelection(animated: true)
         }
 
@@ -317,8 +324,28 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
                   sv.bounds.height > 0, !sv.isDragging, !sv.isDecelerating else { return }
             let target = CGFloat(idx) * sv.bounds.height - sv.adjustedContentInset.top
             lastReported = sel
-            if abs(sv.contentOffset.y - target) > 1 {
-                sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: target), animated: animated)
+            guard abs(sv.contentOffset.y - target) > 1 else { programmaticTarget = nil; return }
+            programmaticTarget = sel
+            programmaticGen += 1
+            let gen = programmaticGen
+            if animated, !moving {
+                // 先报 moving 让邻页保持可见，免得切集瞬间旧页被透明化闪黑
+                moving = true
+                let cb = onMoving
+                DispatchQueue.main.async { cb?(true) }
+            }
+            sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: target), animated: animated)
+            // 兜底：动画被内容尺寸变化等打断、停在半路不再报位置时，超时直接对齐目标页并解除抑制
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                guard let self, self.programmaticGen == gen, self.programmaticTarget == sel,
+                      let sv = self.scrollView, !sv.isDragging,
+                      let idx = self.ids.firstIndex(of: sel), sv.bounds.height > 0 else { return }
+                self.programmaticTarget = nil
+                self.lastReported = sel
+                let target = CGFloat(idx) * sv.bounds.height - sv.adjustedContentInset.top
+                if abs(sv.contentOffset.y - target) > 1 {
+                    sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: target), animated: false)
+                }
             }
         }
 
@@ -327,12 +354,31 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
             let raw = (sv.contentOffset.y + sv.adjustedContentInset.top) / sv.bounds.height
             let page = min(max(Int(raw.rounded()), 0), ids.count - 1)
             let id = ids[page]
+            if let target = programmaticTarget {
+                if sv.isDragging {
+                    // 用户中途抓屏：程序化滚动作废，恢复正常回报
+                    programmaticTarget = nil
+                    programmaticGen += 1
+                } else {
+                    // 程序化滚动途中：只报 moving，不把旧页/中间页写回 selection
+                    if id == target, abs(raw - CGFloat(page)) <= 0.01 {
+                        programmaticTarget = nil
+                        lastReported = target
+                    }
+                    reportMoving(sv, raw: raw, page: page)
+                    return
+                }
+            }
             if id != lastReported {
                 lastReported = id
                 if selection?.wrappedValue != id {
                     DispatchQueue.main.async { [weak self] in self?.selection?.wrappedValue = id }
                 }
             }
+            reportMoving(sv, raw: raw, page: page)
+        }
+
+        private func reportMoving(_ sv: UIScrollView, raw: CGFloat, page: Int) {
             let nowMoving = sv.isDragging || sv.isDecelerating
                 || abs(raw - CGFloat(page)) > 0.01
             if nowMoving != moving {
