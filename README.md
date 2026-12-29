@@ -2,13 +2,25 @@
 
 <h1 align="center">果多</h1>
 
-<p align="center">红果短剧第三方客户端，原生 SwiftUI，适配 iPhone、iPhone Duo 折叠屏和 iPad。<br>开源免费，非官方。</p>
+<p align="center">红果短剧第三方客户端，原生 SwiftUI，适配 iPhone、iPhone Duo 折叠屏和 iPad。<br>开源免费，非官方。本仓库是兼容 <b>iOS / iPadOS 16+</b> 的 fork。</p>
 
 <p align="center"><a href="#下载安装"><b>下载安装</b></a> · <a href="https://github.com/81199000/GuoDuo-Android"><b>安卓版</b></a> · <a href="https://github.com/81199000/GuoDuo-TV"><b>电视版</b></a> · <a href="#常见问题"><b>常见问题</b></a></p>
 
-<p align="center"><a href="https://github.com/81199000/GuoDuo/releases"><img src="https://img.shields.io/github/v/release/81199000/GuoDuo?label=%E7%89%88%E6%9C%AC" alt="最新版本"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-blue" alt="许可 GPL-3.0"></a></p>
+<p align="center"><a href="https://github.com/lukaschan/GuoDuo/releases"><img src="https://img.shields.io/github/v/release/lukaschan/GuoDuo?label=iOS%2016%20%E7%89%88%E6%9C%AC" alt="iOS 16 版最新版本"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0-blue" alt="许可 GPL-3.0"></a></p>
 
 <p align="center"><img src="docs/screenshots/home-shelf.jpg" width="320" alt="果多首页：专辑架"></p>
+
+## 本 fork 说明（iOS 16+）
+
+上游 [81199000/GuoDuo](https://github.com/81199000/GuoDuo) 要求 iOS / iPadOS 18.4+。本 fork 在上游 2.3 基础上把部署目标降到 **16.0**，让停在 iOS 16 的设备也能装：
+
+- `@Observable` 模型转 `ObservableObject` + `@Published`，`@Entry` 改手写 `EnvironmentKey`，iOS 18 的 `Tab` 改回 `tabItem` / `tag`
+- iOS 17/18 的 SwiftUI API（toolbar、滚动、面板、触感、`onChange`、`navigationDestination(item:)` 等）走兼容层 `HongGuo/Core/HGCompat16.swift`，高版本仍走系统实现
+- 竖滑分页（推荐流、播放页选集）改 UIScrollView `pagingEnabled` + KVO 报页
+- 绿果 Rust 核心在 CI 里按 iOS 16.0 重编；App 内更新检查指向本 fork 的 Releases，不会把 iOS 16 设备推去装要求 18.4 的上游版
+- 设置 → 关于里加了「导出日志 / 清空日志」，复现问题后可导出日志排查
+
+下载本 fork 的未签名 IPA：[Releases](https://github.com/lukaschan/GuoDuo/releases)（标签 `v<版本>-ios16.<n>`），用自己的 Apple ID / 证书签名安装。注意一键签和官方软件源里的是上游版（要求 18.4），不是本 fork。功能与上游一致，见下文；已在 iPad（iOS 16.1）上真机试用。
 
 ## 功能
 
@@ -73,13 +85,13 @@
 - 关于页：版本、检查更新、开源致谢。
 - 问题反馈：机型和系统版本自动填好，可以附截图、录屏和播放日志，「我的反馈」里看处理进度和开发者回复。
 
-每个版本的改动见 [更新说明](docs/releases/) 或 [GitHub Releases](https://github.com/81199000/GuoDuo/releases)。
+上游每个版本的改动见 [更新说明](docs/releases/) 或[上游 Releases](https://github.com/81199000/GuoDuo/releases)；本 fork 的版本见[本仓库 Releases](https://github.com/lukaschan/GuoDuo/releases)。
 
 </details>
 
 ## 下载安装
 
-支持 iOS / iPadOS **18.4 及以上**。果多没有上架 App Store，安装包是**未签名 IPA**，需要签名后安装。有两种方式：
+本 fork 支持 iOS / iPadOS **16.0 及以上**（上游版要求 18.4+）。先到[本仓库 Releases](https://github.com/lukaschan/GuoDuo/releases)下载未签名 IPA，再用自己的 Apple ID / 证书签名安装（AltStore、SideStore、全能签导入 IPA 等均可）。下面两种方式是上游的安装渠道，里面装的是上游版、不是本 fork，iOS 16 设备不要用：
 
 | | 方式一：一键签（推荐） | 方式二：全能签 + 软件源 |
 | --- | --- | --- |
@@ -160,6 +172,7 @@
 - **占用空间大**：「我的 → 设置 → 缓存管理 → 清理缓存」
 - **找不到电视**：手机和电视要连同一个 Wi‑Fi，电视上的果多 TV 要开着；也可以在「连接遥控器」里手动输入电视上显示的地址
 - **在 App 里发不了评论**：红果会把第三方客户端发的评论设成「仅自己可见」，所以果多只做看评论
+- **切集有声音没画面**：装最新版 iOS 16 fork；仍有问题先在「我的 → 设置 → 关于」清空日志，复现后导出日志反馈
 - **遇到别的问题**：「我的 → 设置 → 问题反馈」直接发给开发者，处理进度在「我的反馈」里看
 
 ## 同系列项目
@@ -169,7 +182,8 @@
 | [一键签](https://github.com/81199000/OneDuo) | 把 App 免费装到 iPhone / iPad，到期自动续签 | Windows / Mac |
 | [抖多](https://github.com/81199000/DouDuo) | 第三方抖音客户端 | iPhone / iPad |
 | [抖多 TV](https://github.com/81199000/DouDuo-TV) | 用遥控器刷抖音 | 安卓电视 / 盒子 |
-| **果多**（本项目） | 红果短剧第三方客户端 | iPhone / iPad |
+| **果多 iOS 16 fork**（本项目） | 红果短剧第三方客户端，兼容 iOS 16+ | iPhone / iPad |
+| [果多](https://github.com/81199000/GuoDuo)（上游） | 红果短剧第三方客户端，要求 iOS 18.4+ | iPhone / iPad |
 | [果多安卓版](https://github.com/81199000/GuoDuo-Android) | 红果短剧第三方客户端 | 安卓手机 / 折叠屏 / 平板 |
 | [果多 TV](https://github.com/81199000/GuoDuo-TV) | 用遥控器看红果短剧 | 安卓电视 / 盒子 / 投影仪 |
 | [音多](https://github.com/81199000/YinDuo) | 多平台音乐聚合播放器 | iPhone / Mac |
@@ -182,10 +196,10 @@
 <details>
 <summary><b>构建</b></summary>
 
-需要 Xcode 26 以上、Node.js 和 [XcodeGen](https://github.com/yonaskolb/XcodeGen)。
+需要 Xcode 27（代码含 iOS 27.1 守卫 API，部署目标仍是 16.0）、Node.js 和 [XcodeGen](https://github.com/yonaskolb/XcodeGen)。CI 见 `.github/workflows/build-ios16.yml`（xcode-27 runner 出未签名 IPA）。
 
 ```sh
-git clone https://github.com/81199000/GuoDuo.git && cd GuoDuo
+git clone -b ios16 https://github.com/lukaschan/GuoDuo.git && cd GuoDuo
 brew install xcodegen
 cd core && npm ci && node build.cjs && cd ..
 xcodegen generate
@@ -227,7 +241,7 @@ python3 scripts/upstream_sync.py           # 同步 → 打本地补丁 → 构�
 <details>
 <summary><b>发版</b></summary>
 
-发版（出包、上传发行版、更新软件源）由维护者在本机完成，发版脚本不在开源仓库里。想自己装，按上面「构建」编译即可；新版本见 [Releases](https://github.com/81199000/GuoDuo/releases)。
+上游发版由其维护者在本机完成。本 fork 由 GitHub Actions 构建未签名 IPA 并发布到[本仓库 Releases](https://github.com/lukaschan/GuoDuo/releases)。
 
 </details>
 
