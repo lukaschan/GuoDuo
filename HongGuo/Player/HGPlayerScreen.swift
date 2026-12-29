@@ -668,6 +668,7 @@ struct HGPlayerScreen: View {
                     DYAmbientBackdrop(player: s.player, output: s.output, active: true,
                                       dim: Double(ambientLevel) / 100, fillWidth: fillWidth,
                                       seed: coverArt ?? session.ambientSeeds[ep.vid])
+                        .frame(width: size.width, height: size.height)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                         .accessibilityIdentifier(i == session.index ? "hg.player.ambient" : "hg.player.ambient.side")
@@ -676,6 +677,8 @@ struct HGPlayerScreen: View {
                              isCurrent: i == session.index,
                              onReadyForDisplay: { [session, p = s.player] in session.setDisplayReady($0, for: p) },
                              onShift: { dx in if leftShift[ep.vid] != dx { leftShift[ep.vid] = dx } })
+                    // iOS 16：屏外预备页的 representable 会拿到 0 尺寸且滑到时不补（有声无画，日志 bounds=0x0），显式给满页
+                    .frame(width: size.width, height: size.height)
                     .offset(x: leftShift[ep.vid] ?? 0)
                     .clipped()
             } else if let poster = session.posters[ep.vid], ambientLevel > 0, let seed = coverArt ?? session.ambientSeeds[ep.vid] {
@@ -1634,8 +1637,15 @@ struct HGVideoLayer: UIViewRepresentable {
     func makeUIView(context: Context) -> HGVideoHostView {
         let h = HGVideoHostView()
         h.backgroundColor = .clear
+        h.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         updateUIView(h, context: context)
         return h
+    }
+
+    /// 声明满页尺寸：不声明时 iOS 16 LazyVStack 给屏外页 0 尺寸，滑到该页画面层还是 0x0（有声无画）
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: HGVideoHostView, context: Context) -> CGSize? {
+        if container.width > 1, container.height > 1 { return container }
+        return proposal.replacingUnspecifiedDimensions()
     }
 
     func updateUIView(_ h: HGVideoHostView, context: Context) {
@@ -1678,6 +1688,7 @@ final class HGVideoHostView: UIView {
         surface = next
         if let next, next.superview !== self {
             next.frame = bounds
+            next.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             addSubview(next)   // 直接挪过来，不先摘下，解码管线不重建
         }
         guard let old, old !== next else { return }
