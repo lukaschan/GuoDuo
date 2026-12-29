@@ -1,5 +1,6 @@
 import Foundation
 import QuartzCore
+import UIKit
 
 /// 操作 / 播放日志：写到 Documents/hg-trace.log（devicectl 拉回来看；问题反馈时可附带上传）
 /// 每行带日期，超过 2MB 时只留后 1MB。
@@ -26,6 +27,41 @@ enum HGTrace {
                 if end > maxBytes { trim() }
             } else { try? Data(line.utf8).write(to: url) }
         }
+    }
+    /// 清空日志（复现问题前清一次，导出的就是干净的一段）
+    static func clear() {
+        q.sync {
+            seen.removeAll()
+            try? FileManager.default.removeItem(at: url)
+        }
+        log("log 已清空")
+    }
+    /// 导出快照：临时目录里一份带时间戳的副本，头部带版本/机型/iOS，分享出去不怕原文件还在写
+    static func exportSnapshot() -> URL? {
+        q.sync {}   // 等排队中的写入落盘
+        let stamp = DateFormatter()
+        stamp.dateFormat = "yyyyMMdd-HHmmss"
+        let dst = FileManager.default.temporaryDirectory
+            .appendingPathComponent("guoduo-log-\(stamp.string(from: Date())).log")
+        var machine = utsname()
+        uname(&machine)
+        let model = withUnsafePointer(to: &machine.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+        }
+        let info = Bundle.main.infoDictionary
+        let header = """
+        果多日志导出 \(fmt.string(from: Date()))
+        版本 \(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?")) 机型 \(model) iOS \(UIDevice.current.systemVersion)
+        ----
+        
+        """
+        let body = (try? Data(contentsOf: url)) ?? Data()
+        do {
+            try Data(header.utf8).write(to: dst)
+            let h = try FileHandle(forWritingTo: dst)
+            h.seekToEndOfFile(); h.write(body); try? h.close()
+            return dst
+        } catch { return nil }
     }
     /// 日志文件大小（没有日志返回 nil）
     static var fileSize: Int? {

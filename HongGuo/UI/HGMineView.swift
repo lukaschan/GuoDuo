@@ -837,6 +837,8 @@ struct HGMineSettings: View {
     @AppStorage(HGHomeStyle.key) private var homeStyle = HGHomeStyle.shelf.rawValue
     @AppStorage(HGAppearance.key) private var appearance = HGAppearance.dark.rawValue
     @State private var cacheBytes: Int64?
+    @State private var logShare: HGLogShareItem?
+    @State private var logBytes: Int?
     @StateObject private var feedback = FCFeedbackStore.shared
     @ObservedObject private var notices = ODNoticeStore.shared
 
@@ -929,6 +931,26 @@ struct HGMineSettings: View {
                     }
                 }
                 .accessibilityIdentifier("hg.about.entry")
+                Button {
+                    if let u = HGTrace.exportSnapshot() { logShare = HGLogShareItem(url: u) }
+                } label: {
+                    HGSettingRow(icon: "doc.text.fill", tint: HGTheme.settingGray, title: "导出日志",
+                                 subtitle: "复现问题后导出，发给开发者排查") {
+                        if let logBytes {
+                            Text(ByteCountFormatter.string(fromByteCount: Int64(logBytes), countStyle: .file))
+                                .font(.subheadline.monospacedDigit()).foregroundStyle(HGTheme.textSecondary)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("hg.settings.log.export")
+                Button(role: .destructive) {
+                    HGTrace.clear()
+                    logBytes = HGTrace.fileSize
+                } label: {
+                    HGSettingRow(icon: "trash.fill", tint: HGTheme.settingGray, title: "清空日志",
+                                 subtitle: "复现前先清，导出的日志更干净") { EmptyView() }
+                }
+                .accessibilityIdentifier("hg.settings.log.clear")
             } header: { Text("关于") }
             .listRowBackground(HGTheme.groupedRow)
 
@@ -943,6 +965,8 @@ struct HGMineSettings: View {
             }
         }
         .modifier(HGSettingsPage(title: "设置", large: true))
+        .onAppear { logBytes = HGTrace.fileSize }
+        .sheet(item: $logShare) { item in HGActivityView(url: item.url) }
         // 等页面弹出动画走完再扫，且用低优先级，别和滑动、动画抢 CPU / 磁盘
         .task(priority: .utility) {
             try? await Task.sleep(for: .milliseconds(700))
@@ -1234,3 +1258,16 @@ private struct HGHelpSettingsPage: View {
     }
 }
 
+/// 导出日志的分享面板
+struct HGLogShareItem: Identifiable {
+    let url: URL
+    var id: String { url.path }
+}
+
+struct HGActivityView: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}

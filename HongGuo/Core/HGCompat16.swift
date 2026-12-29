@@ -327,6 +327,7 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
             guard abs(sv.contentOffset.y - target) > 1 else { programmaticTarget = nil; return }
             programmaticTarget = sel
             programmaticGen += 1
+            HGTrace.log("pager 程序滚动 -> \(sel) fromY=\(Int(sv.contentOffset.y)) pageH=\(Int(sv.bounds.height)) animated=\(animated)")
             let gen = programmaticGen
             if animated, !moving {
                 // 先报 moving 让邻页保持可见，免得切集瞬间旧页被透明化闪黑
@@ -340,6 +341,7 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
                 guard let self, self.programmaticGen == gen, self.programmaticTarget == sel,
                       let sv = self.scrollView, !sv.isDragging,
                       let idx = self.ids.firstIndex(of: sel), sv.bounds.height > 0 else { return }
+                HGTrace.log("pager 程序滚动超时对齐 -> \(sel) y=\(Int(sv.contentOffset.y))")
                 self.programmaticTarget = nil
                 self.lastReported = sel
                 let target = CGFloat(idx) * sv.bounds.height - sv.adjustedContentInset.top
@@ -357,11 +359,13 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
             if let target = programmaticTarget {
                 if sv.isDragging {
                     // 用户中途抓屏：程序化滚动作废，恢复正常回报
+                    HGTrace.log("pager 程序滚动被抓屏取消 target=\(target) raw=\(String(format: "%.2f", raw))")
                     programmaticTarget = nil
                     programmaticGen += 1
                 } else {
                     // 程序化滚动途中：只报 moving，不把旧页/中间页写回 selection
                     if id == target, abs(raw - CGFloat(page)) <= 0.01 {
+                        HGTrace.log("pager 程序滚动落到 \(target)")
                         programmaticTarget = nil
                         lastReported = target
                     }
@@ -370,6 +374,7 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
                 }
             }
             if id != lastReported {
+                HGTrace.log("pager 滚动报页 \(id) raw=\(String(format: "%.2f", raw)) drag=\(sv.isDragging) decel=\(sv.isDecelerating)")
                 lastReported = id
                 if selection?.wrappedValue != id {
                     DispatchQueue.main.async { [weak self] in self?.selection?.wrappedValue = id }

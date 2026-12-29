@@ -239,6 +239,9 @@ final class HGPlaybackSession: ObservableObject {
     var displayReady: Bool { readyPlayers.contains(ObjectIdentifier(player)) }
     func setDisplayReady(_ r: Bool, for p: AVPlayer) {
         let id = ObjectIdentifier(p)
+        if readyPlayers.contains(id) != r {
+            HGTrace.log("displayReady=\(r) player=\(p === player ? "current ep\(index + 1)" : p === standby?.player ? "standby" : p === prevSlot?.player ? "prev" : "other")")
+        }
         if r {
             if !readyPlayers.contains(id) { readyPlayers.insert(id) }
             // 播放页这块出画面了：盒面那块可以撤了
@@ -448,6 +451,7 @@ final class HGPlaybackSession: ObservableObject {
     }
 
     func go(to i: Int) {
+        HGTrace.log("go ep\(index + 1) -> ep\(i + 1) standby=\(standby?.vid ?? "-") prev=\(prevSlot?.vid ?? "-")")
         guard episodes.indices.contains(i), i != index else { return }
         save(force: true)
         lockedBoost = false
@@ -629,6 +633,7 @@ final class HGPlaybackSession: ObservableObject {
     private var switchT0: CFTimeInterval = 0
     private var switchArmed = false
     private func load(_ i: Int, at offset: Double) {
+        HGTrace.log("load ep\(i + 1) at=\(Int(offset)) from=ep\(index + 1) standby=\(standby?.vid ?? "-") prev=\(prevSlot?.vid ?? "-") feed=\(feedMode)")
         switchT0 = CACurrentMediaTime()
         loadTask?.cancel()
         let from = index
@@ -724,6 +729,7 @@ final class HGPlaybackSession: ObservableObject {
 
     /// 把预备好的播放器转正：旧的当前集变成 previous（停在原画面），更早的 previous 回收
     private func swapIn(_ s: Slot, from: Int) {
+        HGTrace.log("swapIn ep\(from + 1) -> vid=\(s.vid) wasStandby=\(s.player === standby?.player)")
         let old = player
         old.pause()
         if let timeObserver { old.removeTimeObserver(timeObserver) }
@@ -818,6 +824,7 @@ final class HGPlaybackSession: ObservableObject {
         aheadTask?.cancel()
         guard !feedMode else { return }
         let vids = episodes.dropFirst(i + 1).prefix(Self.aheadCount).filter { $0.locked != true }.map(\.vid)
+        HGTrace.log("prefetch from ep\(i + 1) vids=\(vids) standby=\(standby?.vid ?? "-")")
         let keep = Set([episodes[i].vid] + vids)
         posters = posters.filter { keep.contains($0.key) }
         ambientSeeds = ambientSeeds.filter { keep.contains($0.key) }
@@ -898,12 +905,14 @@ final class HGPlaybackSession: ObservableObject {
 
     /// 让 item 成为当前集开始放（新装的或预备好转正的都走这里）
     private func activate(item: AVPlayerItem, output out: AVPlayerItemVideoOutput, asset: AVURLAsset, offset: Double) {
+        HGTrace.log("activate ep\(index + 1) offset=\(Int(offset)) suspended=\(suspended) sleepHold=\(sleepHold) itemStatus=\(item.status.rawValue)")
         videoOutput = out
         refreshTier(episode.vid)
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
+                HGTrace.log("auto ep\(self.index + 1) 播完 hasNext=\(self.hasNext) feed=\(self.feedMode) standby=\(self.standby?.vid ?? "-") pos=\(Int(self.position))/\(Int(self.duration))")
                 if HGSleepTimer.shared.episodeEnded() { self.stopAtEpisodeEnd(); return }
                 if self.feedMode { self.isPlaying = false; self.onFeedEnd?(); return }
                 if self.hasNext { self.next() } else {

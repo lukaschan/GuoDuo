@@ -599,7 +599,8 @@ struct HGPlayerScreen: View {
             .background(Color.black)
             .offset(x: edgeOffset)
             // 翻页即切集：下一集的播放器早已挂在它那一页上，切集只是转正，不拆不装
-            .hgOnChange(of: page) { _, p in
+            .hgOnChange(of: page) { old, p in
+                HGTrace.log("ui page \(old.map(String.init) ?? "-") -> \(p.map(String.init) ?? "-") index=\(session.index) moving=\(pagerMoving)")
                 guard let p, p != session.index else { return }
                 // 刚转屏：页高变了，滚动位置会落到别的页上，不是用户翻页——滚回当前集，不切
                 if Date() < resizeGuard {
@@ -627,7 +628,10 @@ struct HGPlayerScreen: View {
                 proxy.scrollTo(session.index, anchor: .top); page = session.index
                 HGTrace.log("pager 回前台对齐 ep\(session.index + 1)")
             }
-            .hgOnChange(of: session.index) { _, i in if page != i { withAnimation(.easeInOut(duration: 0.3)) { page = i } } }
+            .hgOnChange(of: session.index) { old, i in
+                HGTrace.log("ui index \(old) -> \(i) page=\(page.map(String.init) ?? "-") moving=\(pagerMoving)")
+                if page != i { withAnimation(.easeInOut(duration: 0.3)) { page = i } }
+            }
             // scrollPosition 的初值对 LazyVStack 不生效：首帧后显式滚到起始集
             .onAppear { proxy.scrollTo(session.index, anchor: .top); page = session.index }
             .task(id: session.series.cover) {
