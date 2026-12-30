@@ -680,7 +680,6 @@ struct HGPlayerScreen: View {
                     // iOS 16：屏外预备页的 representable 会拿到 0 尺寸且滑到时不补（有声无画，日志 bounds=0x0），显式给满页
                     .frame(width: size.width, height: size.height)
                     .offset(x: leftShift[ep.vid] ?? 0)
-                    .clipped()
             } else if let poster = session.posters[ep.vid], ambientLevel > 0, let seed = coverArt ?? session.ambientSeeds[ep.vid] {
                 Image(uiImage: seed).resizable().scaledToFill()
                     .frame(width: size.width, height: size.height).clipped()
@@ -1658,6 +1657,14 @@ struct HGVideoLayer: UIViewRepresentable {
         // 画面层已经被别的页接走：这一页不再改它
         guard let v = h.surface, v.superview === h else { return }
         v.container = container
+        // iOS 16 LazyVStack 屏外页宿主可能一直 0 尺寸、滑到也不布局（iPad 真机 bounds=0x0 有声无画）：
+        // 不等宿主 layout，直接把画面层设成满页；宿主不裁剪，页面外层 clipped 兜底
+        h.clipsToBounds = false
+        if container.width > 1, container.height > 1,
+           v.frame.size != container || v.frame.origin != .zero {
+            HGTrace.log("layer 强制满页 frame \(Int(v.frame.width))x\(Int(v.frame.height)) -> \(Int(container.width))x\(Int(container.height)) host=\(Int(h.bounds.width))x\(Int(h.bounds.height)) current=\(isCurrent)")
+            v.frame = CGRect(origin: .zero, size: container)
+        }
         v.fillWidth = fillWidth
         v.onReadyForDisplay = onReadyForDisplay
         v.onShift = onShift
@@ -1700,7 +1707,13 @@ final class HGVideoHostView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if let surface, surface.superview === self, surface.frame != bounds { surface.frame = bounds }
+        guard let surface, surface.superview === self else { return }
+        let target = bounds.width > 1 && bounds.height > 1 ? bounds
+            : CGRect(origin: .zero, size: surface.container)
+        if surface.frame != target, target.width > 1, target.height > 1 {
+            HGTrace.log("layer host 布局 frame \(Int(surface.frame.width))x\(Int(surface.frame.height)) -> \(Int(target.width))x\(Int(target.height)) host=\(Int(bounds.width))x\(Int(bounds.height))")
+            surface.frame = target
+        }
     }
 }
 
