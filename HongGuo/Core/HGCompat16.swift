@@ -297,6 +297,10 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
         /// 故程序化滚动期间抑制位置回报，落到目标页（或用户抓屏、超时兜底）才解除。
         private var programmaticTarget: ID?
         private var programmaticGen = 0
+        /// 单次拖动的起始页：一次上下滑最多跨一集。pagingEnabled 只保证松手停在页边界，
+        /// 慢拖时内容跟着手指能一口气拖过好几集（真机反馈），故拖动中把偏移钳在起始页 ±1 页内。
+        private var dragStartPage: Int?
+        private var clampingDrag = false
 
         func update(ids: [ID], selection: Binding<ID?>, onMoving: ((Bool) -> Void)?) {
             self.ids = ids
@@ -353,6 +357,27 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
 
         private func offsetChanged(_ sv: UIScrollView) {
             guard sv.bounds.height > 0, !ids.isEmpty else { return }
+            if sv.isDragging, programmaticTarget == nil, !clampingDrag {
+                if dragStartPage == nil {
+                    dragStartPage = lastReported.flatMap { ids.firstIndex(of: $0) }
+                        ?? min(max(Int(((sv.contentOffset.y + sv.adjustedContentInset.top) / sv.bounds.height).rounded()), 0), ids.count - 1)
+                }
+                if let start = dragStartPage {
+                    let h = sv.bounds.height
+                    let minY = CGFloat(max(start - 1, 0)) * h - sv.adjustedContentInset.top
+                    let maxY = CGFloat(min(start + 1, ids.count - 1)) * h - sv.adjustedContentInset.top
+                    let y = sv.contentOffset.y
+                    if y < minY || y > maxY {
+                        HGTrace.log("pager 拖动钳制 start=\(start) y=\(Int(y)) 范围=\(Int(minY))...\(Int(maxY))")
+                        clampingDrag = true
+                        sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: min(max(y, minY), maxY)), animated: false)
+                        clampingDrag = false
+                        return
+                    }
+                }
+            } else if !sv.isDragging {
+                dragStartPage = nil
+            }
             let raw = (sv.contentOffset.y + sv.adjustedContentInset.top) / sv.bounds.height
             let page = min(max(Int(raw.rounded()), 0), ids.count - 1)
             let id = ids[page]
