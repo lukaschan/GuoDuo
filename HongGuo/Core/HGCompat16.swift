@@ -301,6 +301,12 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
         /// 慢拖时内容跟着手指能一口气拖过好几集（真机反馈），故拖动中把偏移钳在起始页 ±1 页内。
         private var dragStartPage: Int?
         private var clampingDrag = false
+        /// 转屏（bounds 高度变化）窗口：偏移还没按新页高换算，报出的页码是错的
+        /// （真机：转横屏报页 41→34，视口停在非当前页、opacity=0 整屏黑、有声无画）。
+        /// 窗口内抑制报页，等布局稳定后强制对齐当前页。
+        private var lastBoundsHeight: CGFloat = 0
+        private var resizeSuppressUntil = Date.distantPast
+        private var resizeGen = 0
 
         func update(ids: [ID], selection: Binding<ID?>, onMoving: ((Bool) -> Void)?) {
             self.ids = ids
@@ -323,6 +329,7 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
         }
 
         private func syncToSelection(animated: Bool) {
+            if Date() < resizeSuppressUntil { return }   // 转屏对齐由 realignAfterResize 负责
             guard let sv = scrollView, let sel = selection?.wrappedValue,
                   sel != lastReported, let idx = ids.firstIndex(of: sel),
                   sv.bounds.height > 0, !sv.isDragging, !sv.isDecelerating else { return }
@@ -357,6 +364,27 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
 
         private func offsetChanged(_ sv: UIScrollView) {
             guard sv.bounds.height > 0, !ids.isEmpty else { return }
+            if lastBoundsHeight > 0, abs(sv.bounds.height - lastBoundsHeight) > 1 {
+                HGTrace.log("pager 转屏页高 \(Int(lastBoundsHeight)) -> \(Int(sv.bounds.height))，抑制报页并对齐当前页")
+                resizeSuppressUntil = Date().addingTimeInterval(0.8)
+                programmaticTarget = nil
+                programmaticGen += 1
+                dragStartPage = nil
+                resizeGen += 1
+                let gen = resizeGen
+                for delay in [0.15, 0.5] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                        guard let self, self.resizeGen == gen else { return }
+                        self.realignAfterResize()
+                    }
+                }
+            }
+            lastBoundsHeight = sv.bounds.height
+            if Date() < resizeSuppressUntil, !sv.isDragging {
+                reportMoving(sv, raw: (sv.contentOffset.y + sv.adjustedContentInset.top) / sv.bounds.height,
+                             page: min(max(Int(((sv.contentOffset.y + sv.adjustedContentInset.top) / sv.bounds.height).rounded()), 0), ids.count - 1))
+                return
+            }
             if sv.isDragging, programmaticTarget == nil, !clampingDrag {
                 if dragStartPage == nil {
                     dragStartPage = lastReported.flatMap { ids.firstIndex(of: $0) }
@@ -406,6 +434,21 @@ struct HGPagingProbe<ID: Hashable>: UIViewRepresentable {
                 }
             }
             reportMoving(sv, raw: raw, page: page)
+        }
+
+        /// 转屏后把偏移强制对齐当前页（lastReported，selection 可能已被错位页码污染）
+        private func realignAfterResize() {
+            guard let sv = scrollView, !sv.isDragging, sv.bounds.height > 0,
+                  let target = lastReported ?? selection?.wrappedValue,
+                  let idx = ids.firstIndex(of: target) else { return }
+            let y = CGFloat(idx) * sv.bounds.height - sv.adjustedContentInset.top
+            if abs(sv.contentOffset.y - y) > 1 {
+                HGTrace.log("pager 转屏对齐 -> \(target) y=\(Int(sv.contentOffset.y)) -> \(Int(y))")
+                sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: y), animated: false)
+            }
+            if selection?.wrappedValue != target {
+                DispatchQueue.main.async { [weak self] in self?.selection?.wrappedValue = target }
+            }
         }
 
         private func reportMoving(_ sv: UIScrollView, raw: CGFloat, page: Int) {

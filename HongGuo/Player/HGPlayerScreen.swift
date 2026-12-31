@@ -1636,7 +1636,6 @@ struct HGVideoLayer: UIViewRepresentable {
     func makeUIView(context: Context) -> HGVideoHostView {
         let h = HGVideoHostView()
         h.backgroundColor = .clear
-        h.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         updateUIView(h, context: context)
         return h
     }
@@ -1695,7 +1694,6 @@ final class HGVideoHostView: UIView {
         surface = next
         if let next, next.superview !== self {
             next.frame = bounds
-            next.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             addSubview(next)   // 直接挪过来，不先摘下，解码管线不重建
         }
         guard let old, old !== next else { return }
