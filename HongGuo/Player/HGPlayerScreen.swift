@@ -632,7 +632,14 @@ struct HGPlayerScreen: View {
             }
             .hgOnChange(of: session.index) { old, i in
                 HGTrace.log("ui index \(old) -> \(i) page=\(page.map(String.init) ?? "-") moving=\(pagerMoving)")
-                if page != i { withAnimation(.easeInOut(duration: 0.3)) { page = i } }
+                if page != i {
+                    page = i
+                    // 自动切集/选集跳集走 SwiftUI 原生滚动：外部对 UIScrollView setContentOffset(animated:)
+                    // 在 iOS 16 会被 SwiftUI 布局重置、偏移根本不动（真机日志超时对齐 y 还停在上一集），
+                    // 视口与当前集对不上、可见页 opacity=0 间歇黑屏。上游靠 scrollPosition 由系统滚，这里等价用 proxy。
+                    HGTrace.log("ui proxy 滚到 ep\(i + 1)")
+                    withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(i, anchor: .top) }
+                }
             }
             // scrollPosition 的初值对 LazyVStack 不生效：首帧后显式滚到起始集
             .onAppear { proxy.scrollTo(session.index, anchor: .top); page = session.index }
