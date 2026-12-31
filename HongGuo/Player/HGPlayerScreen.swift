@@ -556,6 +556,7 @@ struct HGPlayerScreen: View {
             GeometryReader { geo in
                 pageView(session.index, session.episode, size: geo.size)
                     .frame(width: geo.size.width, height: geo.size.height)
+                    .id(geo.size.width > geo.size.height ? "feed-L" : "feed-P")
             }
             .ignoresSafeArea()
             .background(Color.black)
@@ -593,6 +594,7 @@ struct HGPlayerScreen: View {
                     }
                 }.frame(width: 0, height: 0))
             }
+            .id("\(session.series.series_id)-\(geo.size.width > geo.size.height ? "L" : "P")")
             .scrollIndicators(.hidden)
             .scrollDisabled(seeking)
             .ignoresSafeArea()
@@ -1661,7 +1663,7 @@ struct HGVideoLayer: UIViewRepresentable {
         h.clipsToBounds = false
         if container.width > 1, container.height > 1,
            v.frame.size != container || v.frame.origin != .zero {
-            HGTrace.log("layer 强制满页 frame \(Int(v.frame.width))x\(Int(v.frame.height)) -> \(Int(container.width))x\(Int(container.height)) host=\(Int(h.bounds.width))x\(Int(h.bounds.height)) current=\(isCurrent)")
+            HGTrace.log("layer 强制满页 frame \(Int(v.frame.width))x\(Int(v.frame.height)) -> \(Int(container.width))x\(Int(container.height)) host=\(Int(h.bounds.width))x\(Int(h.bounds.height))@\(Int(h.frame.origin.x)),\(Int(h.frame.origin.y)) current=\(isCurrent)")
             v.frame = CGRect(origin: .zero, size: container)
         }
         v.fillWidth = fillWidth
