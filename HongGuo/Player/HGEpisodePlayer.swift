@@ -249,6 +249,17 @@ final class HGPlaybackSession: ObservableObject {
         }
         else if readyPlayers.contains(id) { readyPlayers.remove(id) }
     }
+    /// 当前帧快照：转屏重建分页、画面层重新挂载的空档盖它过渡，和正在放的画面连贯（首帧海报会对不上跳一下）
+    func snapshotCurrentFrame() -> UIImage? {
+        guard let out = videoOutput, let item = player.currentItem, item.outputs.contains(out) else { return nil }
+        let t = out.itemTime(forHostTime: CACurrentMediaTime())
+        guard let pb = out.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: nil) else { return nil }
+        let ci = CIImage(cvPixelBuffer: pb)
+        guard let cg = CIContext().createCGImage(ci, from: ci.extent) else { return nil }
+        HGTrace.log("layer 转屏快照 \(cg.width)x\(cg.height)")
+        return UIImage(cgImage: cg)
+    }
+
     /// 后面几集的首帧（vid → 图）：滑动途中相邻页直接显示真画面，转正后第一帧解出来之前也先盖着它
     @Published private(set) var posters: [String: UIImage] = [:]
     /// 首帧海报做的环境光（和实时环境光同一套处理）：滑过来那一页先用它，衔接不黑边、不跳色

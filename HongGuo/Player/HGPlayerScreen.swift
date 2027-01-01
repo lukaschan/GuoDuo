@@ -176,6 +176,7 @@ struct HGPlayerScreen: View {
     /// 转屏后一小段时间内，滚动位置变化不当成翻页
     @State private var resizeGuard = Date.distantPast
     @State private var rotateCover = false
+    @State private var rotateSnapshot: UIImage?
     @State private var rotateCoverTask: Task<Void, Never>?
     /// 选集分页正在滑 / 刚停 0.3 秒内：相邻集可见；停稳后只显示当前集（DouDuo DYFeedPager 同款，防页高和视口差几点时漏出下一集）
     @State private var pagerMoving = false
@@ -615,7 +616,8 @@ struct HGPlayerScreen: View {
             }
             .hgOnChange(of: geo.size) { _, s in
                 resizeGuard = Date().addingTimeInterval(0.8)
-                // 转屏重建分页、画面层重新挂载，第一帧回来前是黑的：先盖当前集首帧海报过渡，0.7 秒后淡出
+                // 转屏重建分页、画面层重新挂载，第一帧回来前是黑的：盖当前帧快照过渡（首帧海报对不上会跳），0.7 秒后淡出
+                rotateSnapshot = session.snapshotCurrentFrame()
                 rotateCover = true
                 rotateCoverTask?.cancel()
                 rotateCoverTask = Task { @MainActor in
@@ -707,7 +709,9 @@ struct HGPlayerScreen: View {
                     .overlay { posterView(poster, size: size).allowsHitTesting(false) }
             }
             // 画面层还没出第一帧：盖首帧海报（有的话），没有就模糊封面
-            if !session.isDisplayReady(i) || (rotateCover && i == session.index), session.slot(for: i) != nil || session.posters[ep.vid] == nil {
+            if rotateCover, i == session.index, let snap = rotateSnapshot {
+                posterView(snap, size: size).allowsHitTesting(false)
+            } else if !session.isDisplayReady(i), session.slot(for: i) != nil || session.posters[ep.vid] == nil {
                 if let poster = session.posters[ep.vid] {
                     posterView(poster, size: size).allowsHitTesting(false)
                 } else {
