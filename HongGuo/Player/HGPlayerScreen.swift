@@ -1700,7 +1700,8 @@ final class HGVideoHostView: UIView {
         let old = surface
         surface = next
         if let next, next.superview !== self {
-            next.frame = bounds
+            next.frame = next.container.width > 1 && next.container.height > 1
+                ? CGRect(origin: .zero, size: next.container) : bounds
             addSubview(next)   // 直接挪过来，不先摘下，解码管线不重建
         }
         guard let old, old !== next else { return }
@@ -1713,8 +1714,10 @@ final class HGVideoHostView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let surface, surface.superview === self else { return }
-        let target = bounds.width > 1 && bounds.height > 1 ? bounds
-            : CGRect(origin: .zero, size: surface.container)
+        // container 是 SwiftUI 给的当前页尺寸、永远最新；宿主 bounds 转屏时滞后一拍，
+        // 按 bounds 摆会把刚强制好的新方向 frame 改回旧方向（真机日志实锤），故 container 优先
+        let target = surface.container.width > 1 && surface.container.height > 1
+            ? CGRect(origin: .zero, size: surface.container) : bounds
         if surface.frame != target, target.width > 1, target.height > 1 {
             HGTrace.log("layer host 布局 frame \(Int(surface.frame.width))x\(Int(surface.frame.height)) -> \(Int(target.width))x\(Int(target.height)) host=\(Int(bounds.width))x\(Int(bounds.height))")
             surface.frame = target
